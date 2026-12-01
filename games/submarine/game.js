@@ -60,26 +60,51 @@ class SubmarineGame {
     const panelW = 3.36, panelH = panelW * PH / PW;
     this.panel = new Surface(room.addScreen({ wall: 'back', u: w / 2, v: 1.5, width: panelW, height: panelH, px: [PW, PH], frameColor: 0x8a6a4a, label: 'TARGET WALL · 9 × 3 X/O LIGHTS' }));
     shell.clickableScreen(this.panel, 'target', 'Target wall: click a light to throw at it');
-    // ramp + barrier in front of the wall that returns the balls
-    const ramp = room.wireMesh(new THREE.BoxGeometry(w - 0.1, 0.06, 0.9), new THREE.Color(0xb08a5a), { fillOpacity: 0.25 }); ramp.rotation.x = -0.35; ramp.position.set(0, 0.32, -hd + 0.5); scene.add(ramp);
-    const barrier = room.wireMesh(new THREE.BoxGeometry(w - 0.1, 0.45, 0.04), new THREE.Color(0xb08a5a), { fillOpacity: 0.3 }); barrier.position.set(0, 0.22, -hd + 0.98); scene.add(barrier);
-    room.label('BALL RETURN', new THREE.Vector3(0, 0.55, -hd + 1.0), { color: '#b08a5a', size: 0.07 });
-    // throw line on the floor
-    lines([-hw + 0.1, 0.006, -hd + 2.6, hw - 0.1, 0.006, -hd + 2.6], 0xffb547, 0.9);
-    room.label('THROW LINE', new THREE.Vector3(0, 0.03, -hd + 2.75), { color: '#ffb547', size: 0.07, flat: true });
-    // hull ribs (arches) across the room, rivets, portholes
-    for (let z = -hd + 0.4; z < hd; z += 0.8) {
-      const a = []; const N = 18;
-      for (let k = 0; k < N; k++) { const t0 = Math.PI * k / N, t1 = Math.PI * (k + 1) / N; a.push(-Math.cos(t0) * hw, 1.9 + Math.sin(t0) * 0.75, z, -Math.cos(t1) * hw, 1.9 + Math.sin(t1) * 0.75, z); }
-      a.push(-hw, 0, z, -hw, 1.9, z, hw, 0, z, hw, 1.9, z);
-      lines(a, 0x6b8f6b, 0.65);
+    // ball-return playfield: slopes from the base of the target wall down to the throw line,
+    // with side barriers, so thrown balls roll back to the players
+    const L = 2.65, zThrow = -hd + L, rise = 0.32, slope = Math.atan2(rise, L);
+    const ramp = room.wireMesh(new THREE.BoxGeometry(w - 0.12, 0.04, Math.hypot(L, rise)), new THREE.Color(0xb08a5a), { fillOpacity: 0.22 });
+    ramp.rotation.x = slope; ramp.position.set(0, rise / 2 + 0.03, -hd + L / 2); scene.add(ramp);
+    const plate = []; for (let k = 1; k < 13; k++) { const z = -hd + k * L / 13, y = rise * (1 - k / 13) + 0.06; plate.push(-hw + 0.1, y, z, hw - 0.1, y, z); }
+    for (let x = -hw + 0.4; x < hw; x += 0.4) plate.push(x, rise + 0.06, -hd + 0.02, x, 0.06, zThrow);
+    lines(plate, 0xd8b98a, 0.35); // chequer-plate pattern
+    for (const sx of [-1, 1]) { const bar = room.wireMesh(new THREE.BoxGeometry(0.06, 0.42, L), new THREE.Color(0xb08a5a), { fillOpacity: 0.3 }); bar.position.set(sx * (hw - 0.03), 0.21, -hd + L / 2); scene.add(bar); }
+    const lip = room.wireMesh(new THREE.BoxGeometry(w - 0.12, 0.12, 0.06), new THREE.Color(0xb08a5a), { fillOpacity: 0.35 }); lip.position.set(0, 0.06, zThrow); scene.add(lip);
+    room.label('BALL RETURN', new THREE.Vector3(0, 0.3, -hd + 1.2), { color: '#d8b98a', size: 0.09, flat: true });
+    lines([-hw + 0.06, 0.006, zThrow + 0.08, hw - 0.06, 0.006, zThrow + 0.08], 0xffb547, 0.95);
+    room.label('THROW LINE', new THREE.Vector3(0, 0.03, zThrow + 0.25), { color: '#ffb547', size: 0.07, flat: true });
+    // hull ribs: riveted arch frames across the room (legs down the side walls, arch over the ceiling)
+    const legW = 0.2, a = hw - legW, y0 = 1.6, b = h - 0.12 - y0;
+    const rib = new THREE.Shape(); rib.moveTo(-hw, 0); rib.lineTo(-hw, h); rib.lineTo(hw, h); rib.lineTo(hw, 0); rib.lineTo(a, 0); rib.lineTo(a, y0);
+    rib.absellipse(0, y0, a, b, 0, Math.PI, false, 0); rib.lineTo(-a, 0); rib.lineTo(-hw, 0);
+    const ribGeo = new THREE.ExtrudeGeometry(rib, { depth: 0.06, bevelEnabled: false, curveSegments: 24 });
+    this.ribZ = [];
+    for (let z = -hd + 0.4; z < hd - 0.2; z += 0.8) {
+      const m = room.wireMesh(ribGeo, new THREE.Color(0x5f8a6a), { fillOpacity: 0.09 }); m.position.set(0, 0, z - 0.03); scene.add(m); this.ribZ.push(z);
+      const rv = []; for (let k = 0; k <= 16; k++) { const t0 = Math.PI * k / 16, x = Math.cos(t0) * (a + legW / 2), y = y0 + Math.sin(t0) * (b + 0.06); rv.push(x - 0.01, y, z + 0.035, x + 0.01, y, z + 0.035); }
+      for (let y = 0.2; y < y0; y += 0.25) for (const sx of [-1, 1]) rv.push(sx * (a + legW / 2) - 0.01, y, z + 0.035, sx * (a + legW / 2) + 0.01, y, z + 0.035);
+      lines(rv, 0xd0e0c0, 0.9);
     }
-    for (const sx of [-1, 1]) for (const z of [-0.6, 0.9]) {
-      const p = []; for (let k = 0; k < 20; k++) { const t0 = Math.PI * 2 * k / 20, t1 = Math.PI * 2 * (k + 1) / 20; p.push(sx * (hw - 0.01), 1.5 + Math.sin(t0) * 0.18, z + Math.cos(t0) * 0.18, sx * (hw - 0.01), 1.5 + Math.sin(t1) * 0.18, z + Math.cos(t1) * 0.18); }
-      lines(p, 0xc0c8d0, 0.9);
-    }
-    // bunker lamps
-    for (const z of [-1.2, 0.8]) { const lamp = room.wireMesh(new THREE.CylinderGeometry(0.12, 0.1, 0.12, 12), new THREE.Color(0xffd27a), { fillOpacity: 0.4 }); lamp.position.set(0, h - 0.06, z); scene.add(lamp); }
+    // portholes: 2 per side wall between the ribs, round screens looking out on one shared sea per side
+    this.portholes = [];
+    for (const side of ['left', 'right']) [-0.9, 0.7].forEach((z, i) => {
+      const sx = side === 'left' ? -1 : 1;
+      const holder = new THREE.Group(); holder.position.set(sx * (hw - 0.015), 1.45, z); holder.rotation.y = -sx * Math.PI / 2; scene.add(holder);
+      const cv = document.createElement('canvas'); cv.width = cv.height = 512;
+      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+      const glass = new THREE.Mesh(new THREE.CircleGeometry(0.22, 48), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })); glass.position.z = 0.01; holder.add(glass);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.04, 10, 48), new THREE.MeshBasicMaterial({ color: 0xc87f3a })); ring.position.z = 0.02; holder.add(ring);
+      const plateRing = new THREE.Mesh(new THREE.RingGeometry(0.29, 0.34, 48), new THREE.MeshBasicMaterial({ color: 0x6b4a2a, side: THREE.DoubleSide })); plateRing.position.z = 0.012; holder.add(plateRing);
+      for (let k = 0; k < 10; k++) { const an = k / 10 * Math.PI * 2, bolt = new THREE.Mesh(new THREE.SphereGeometry(0.014, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffd9a0 })); bolt.position.set(Math.cos(an) * 0.315, Math.sin(an) * 0.315, 0.03); holder.add(bolt); }
+      const S = new Surface({ canvas: cv, ctx: cv.getContext('2d'), texture: tex, mesh: glass, update() { tex.needsUpdate = true; } });
+      // facing the wall, screen-right is toward the back on the left wall (-z) and toward the front on the right wall
+      S.z = z; S.dir = side === 'left' ? -1 : 1; S.side = side; S.n = this.portholes.length + 1; this.portholes.push(S);
+      room.label(`PORTHOLE ${S.n}`, new THREE.Vector3(sx * (hw - 0.05), 1.86, z), { color: '#c87f3a', size: 0.06 });
+    });
+    const pc = shell.addCard('Portholes', '16" round screens · each wall looks out on one sea, things pass the back porthole first');
+    pc.style.cssText = 'display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px';
+    this.portholes.forEach(S => { S.canvas.className = 'screen'; S.canvas.style.borderRadius = '50%'; pc.appendChild(S.canvas); });
+    this._seaInit();
 
     this.addPanelCard();
   }
@@ -171,7 +196,7 @@ class SubmarineGame {
       if (ch.t <= 0) {
         ch.r++; ch.t = s.dcStep / sp;
         if (ch.r >= ROWS) {
-          ch.gone = true; this.lives--; this.fx.push({ kind: 'boom', c: ch.c, t: 0.9 }); this.shell.beep(70, 0.5, 'sawtooth', 0.15);
+          ch.gone = true; this.lives--; this.boomAt = this.time; this.fx.push({ kind: 'boom', c: ch.c, t: 0.9 }); this.shell.beep(70, 0.5, 'sawtooth', 0.15);
           if (this.lives <= 0) { this.charges = []; this._end(`${this.dcHits} charges hit · out of lives`); return; }
         }
       }
@@ -206,8 +231,67 @@ class SubmarineGame {
     }
   }
 
+  // ---------- portholes: one shared sea per side wall ----------
+  // The sub is heading toward the target wall, so everything outside drifts from the back of the room
+  // to the front: it passes the back porthole first, then the front one ~5 s later.
+  _seaInit() {
+    let seed = 7; const R = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    this.sea = {};
+    for (const side of ['left', 'right']) {
+      const o = [];
+      for (let k = 0; k < 14; k++) o.push({ kind: 'school', z: -6 + k * 0.86 + R() * 0.3, y: 120 + R() * 220, col: ['#ffd23f', '#ff9f43', '#7fe0ff', '#c6ff9e'][k % 4], n: 6 + Math.floor(R() * 6), seed: R() * 100, f: 1 });
+      for (let k = 0; k < 3; k++) o.push({ kind: 'jelly', z: -5 + k * 4 + R(), y: 150 + R() * 150, seed: R() * 10, f: 0.8 });
+      o.push({ kind: 'shark', z: R() * 12 - 6, y: 230, f: 1.25 });
+      o.push({ kind: 'enemy', z: R() * 12 - 6, y: 170, f: 0.45 });
+      for (let k = 0; k < 20; k++) o.push({ kind: 'kelp', z: -6 + k * 0.6 + R() * 0.3, h: 60 + R() * 110, seed: R() * 10, f: 1 });
+      this.sea[side] = o;
+    }
+  }
+  _drawPortholes() {
+    const t = this.time, K = 1160, V = 0.4, LOOP = 12, W = 512, Rr = 256;
+    const wrap = (z) => ((z + 6) % LOOP + LOOP) % LOOP - 6;
+    const boom = this.boomAt != null ? Math.max(0, 1 - (t - this.boomAt) / 0.8) : 0;
+    for (const S of this.portholes) {
+      const ctx = S.ctx; ctx.clearRect(0, 0, W, W);
+      ctx.save(); ctx.beginPath(); ctx.arc(Rr, Rr, Rr, 0, Math.PI * 2); ctx.clip();
+      if (boom > 0) ctx.translate(Math.sin(t * 90) * 10 * boom, Math.cos(t * 70) * 6 * boom);
+      const g = ctx.createLinearGradient(0, 0, 0, W); g.addColorStop(0, '#0d5a8a'); g.addColorStop(0.6, '#06304f'); g.addColorStop(1, '#021626'); ctx.fillStyle = g; ctx.fillRect(-20, -20, W + 40, W + 40);
+      // light rays from the surface
+      ctx.fillStyle = 'rgba(160,220,255,.06)';
+      for (let k = 0; k < 4; k++) { const x0 = ((k * 170 + t * 8 + S.z * 300) % 700) - 100; ctx.beginPath(); ctx.moveTo(x0, -10); ctx.lineTo(x0 + 60, -10); ctx.lineTo(x0 + 160, W); ctx.lineTo(x0 + 40, W); ctx.fill(); }
+      const xOf = (o) => Rr + (wrap(o.z + V * o.f * t) - S.z) * S.dir * K * o.f;
+      const objs = this.sea[S.side];
+      for (const o of objs.filter(q => q.kind === 'enemy')) { const x = xOf(o); if (x < -300 || x > W + 300) continue; this._enemySub(ctx, x, o.y, S.dir); }
+      for (const o of objs.filter(q => q.kind === 'jelly')) { const x = xOf(o), y = o.y + Math.sin(t * 1.3 + o.seed) * 25; if (x < -60 || x > W + 60) continue; this._jelly(ctx, x, y, t + o.seed); }
+      for (const o of objs.filter(q => q.kind === 'school')) {
+        const x = xOf(o); if (x < -200 || x > W + 200) continue;
+        for (let k = 0; k < o.n; k++) { const fx = x + Math.sin(o.seed + k * 2.1) * 70, fy = o.y + Math.cos(o.seed + k * 1.7) * 40 + Math.sin(t * 3 + k) * 4; this._fish(ctx, fx, fy, 14, o.col, -S.dir); }
+      }
+      for (const o of objs.filter(q => q.kind === 'shark')) { const x = xOf(o); if (x < -200 || x > W + 200) continue; this._shark(ctx, x, o.y + Math.sin(t * 0.9) * 10, -S.dir); }
+      // seabed + kelp, nearest layer
+      ctx.fillStyle = '#2b2416'; ctx.beginPath(); ctx.moveTo(-20, W); for (let x = -20; x <= W + 20; x += 32) { const zz = S.z + (x - Rr) / K * S.dir - V * t; ctx.lineTo(x, 440 + Math.sin(zz * 4) * 14 + Math.sin(zz * 11) * 6); } ctx.lineTo(W + 20, W); ctx.fill();
+      ctx.strokeStyle = '#2f8f4a'; ctx.lineWidth = 8; ctx.lineCap = 'round';
+      for (const o of objs.filter(q => q.kind === 'kelp')) { const x = xOf(o); if (x < -40 || x > W + 40) continue; ctx.beginPath(); ctx.moveTo(x, 470); for (let k = 1; k <= 6; k++) ctx.lineTo(x + Math.sin(t * 1.5 + o.seed + k) * 8, 470 - o.h * k / 6); ctx.stroke(); }
+      ctx.lineCap = 'butt';
+      // bubbles rising past the glass (from the hull itself)
+      ctx.strokeStyle = 'rgba(200,235,255,.55)'; ctx.lineWidth = 2;
+      for (let i = 0; i < 14; i++) { const x = (i * 83 + S.n * 41) % W, y = W - ((t * (40 + i * 6) + i * 50) % (W + 40)); ctx.beginPath(); ctx.arc(x + Math.sin(t * 2 + i) * 6, y, 3 + i % 4 * 2, 0, Math.PI * 2); ctx.stroke(); }
+      if (boom > 0) { ctx.fillStyle = `rgba(255,170,60,${0.55 * boom})`; ctx.fillRect(0, 0, W, W); }
+      // glass vignette + highlight
+      const vg = ctx.createRadialGradient(Rr, Rr, Rr * 0.6, Rr, Rr, Rr); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.6)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, W);
+      ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 14; ctx.beginPath(); ctx.arc(Rr, Rr, Rr * 0.78, Math.PI * 1.1, Math.PI * 1.4); ctx.stroke();
+      ctx.restore();
+      S.commit();
+    }
+  }
+  _fish(ctx, x, y, s, col, dir) { ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(x, y, s, s * 0.55, 0, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.moveTo(x - dir * s * 0.8, y); ctx.lineTo(x - dir * s * 1.6, y - s * 0.6); ctx.lineTo(x - dir * s * 1.6, y + s * 0.6); ctx.fill(); ctx.fillStyle = '#000'; ctx.fillRect(x + dir * s * 0.45 - 2, y - 3, 4, 4); }
+  _shark(ctx, x, y, dir) { ctx.fillStyle = '#5b6b78'; ctx.beginPath(); ctx.ellipse(x, y, 110, 30, 0, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.moveTo(x - dir * 10, y - 26); ctx.lineTo(x - dir * 40, y - 70); ctx.lineTo(x - dir * 50, y - 22); ctx.fill(); ctx.beginPath(); ctx.moveTo(x - dir * 95, y); ctx.lineTo(x - dir * 150, y - 45); ctx.lineTo(x - dir * 140, y + 40); ctx.fill(); ctx.fillStyle = '#c9d3da'; ctx.beginPath(); ctx.ellipse(x + dir * 10, y + 12, 80, 12, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#000'; ctx.fillRect(x + dir * 80 - 3, y - 8, 6, 6); }
+  _jelly(ctx, x, y, t) { ctx.fillStyle = 'rgba(255,140,220,.75)'; ctx.beginPath(); ctx.arc(x, y, 28, Math.PI, 0); ctx.fill(); ctx.strokeStyle = 'rgba(255,170,230,.7)'; ctx.lineWidth = 3; for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.moveTo(x + k * 10, y); for (let j = 1; j <= 5; j++) ctx.lineTo(x + k * 10 + Math.sin(t * 3 + j + k) * 5, y + j * 12); ctx.stroke(); } }
+  _enemySub(ctx, x, y, dir) { ctx.fillStyle = 'rgba(10,25,40,.85)'; ctx.beginPath(); ctx.ellipse(x, y, 120, 22, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(x - 20, y - 46, 40, 28); ctx.fillRect(x - 4, y - 66, 4, 22); ctx.beginPath(); ctx.moveTo(x - dir * 115, y); ctx.lineTo(x - dir * 140, y - 18); ctx.lineTo(x - dir * 140, y + 18); ctx.fill(); }
+
   // ---------- target wall drawing ----------
   draw() {
+    this._drawPortholes();
     const S = this.panel, ctx = S.begin(), t = this.time, active = this.shell.state === 'inroom' && this.phase !== 'off';
     ctx.fillStyle = '#14100c'; ctx.fillRect(0, 0, PW, PH);
     for (let c = 0; c < COLS; c++) for (let r = 0; r < ROWS; r++) {
