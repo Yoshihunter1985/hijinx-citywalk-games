@@ -35,15 +35,16 @@ export const MAP = {
 };
 
 // Draft allocation — matches the spec doc. Physical (P) vs thinking (T).
+// modes = the games offered on that room's outside screen (kept in step with each game's own MODES).
 export const ALLOCATION = [
   { room: 'R1',  game: 'Titanic',          type: 'P', path: 'games/titanic/index.html' },
-  { room: 'R2',  game: 'Abandoned Arcade', type: 'T', path: 'games/arcade/index.html' },
+  { room: 'R2',  game: 'Abandoned Arcade', type: 'T', path: 'games/arcade/index.html', modes: [{ id: 'sound', label: 'Sound Match' }, { id: 'mini', label: 'Mini Arcade' }] },
   { room: 'R3',  game: 'Puck Slide',       type: 'P', path: 'games/puck/index.html' },
   { room: 'R4',  game: 'Piano',            type: 'T', path: 'games/piano/index.html' },
-  { room: 'R5',  game: 'Submarine',        type: 'P', path: 'games/submarine/index.html' },
+  { room: 'R5',  game: 'Submarine',        type: 'P', path: 'games/submarine/index.html', modes: [{ id: 'xo', label: 'Noughts & Crosses' }, { id: 'depth', label: 'Depth Charge' }, { id: 'lights', label: 'Lights Out' }] },
   { room: 'R6',  game: 'Restaurant',       type: 'T', path: 'games/restaurant/index.html' },
-  { room: 'R7',  game: 'Ball Pit',         type: 'P', path: 'games/ballpit/index.html' },
-  { room: 'R8',  game: 'Light Floor',      type: 'P', path: 'games/lightfloor/index.html' },
+  { room: 'R7',  game: 'Ball Pit',         type: 'P', path: 'games/ballpit/index.html', modes: [{ id: 'lights', label: 'Green Light' }, { id: 'simon', label: 'Simon Says' }] },
+  { room: 'R8',  game: 'Light Floor',      type: 'P', path: 'games/lightfloor/index.html', modes: [{ id: 'defence', label: 'Planet Defence' }, { id: 'colour', label: 'Colour Call' }] },
   { room: 'R9',  game: 'Claw Quiz',        type: 'T', path: 'games/clawquiz/index.html' },
   { room: 'R10', game: 'Escape Room',      type: 'T', path: 'games/escape/index.html' },
   { room: 'ELEV',game: 'Elevator',         type: '',  path: 'games/elevator/index.html' },

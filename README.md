@@ -45,6 +45,16 @@ games/
 
 Admin changes save in your browser straight away. To make them the default for everyone, including player mode on other devices, open **Save & share**, download `settings.json`, and commit it into that game's folder, for example `games/piano/settings.json`.
 
+## First-person walk-through (walk.html)
+
+A demo mode: walk the corridors of both levels in first person (W A S D / arrows to move, Q/E or drag to turn, Shift to hurry). Corridor walls are solid, laid out from plan SK21.
+
+1. Walk up to a room and click the screen beside its door: tap card, pick the game (if the room has more than one) and Easy/Hard.
+2. Click the door: the room's game opens in first person and starts with the settings worked out for it. No side panels or button panels; you play by clicking things in the room (the escape room phone opens a keypad).
+3. Click the door from inside to leave at any time. That resets the room and puts you back in the corridor facing the door, ready to pick again.
+
+Click the stairs to switch levels. The door at the south end of the ground-floor corridor leads to reception and the mock lift (the existing elevator demo). Any game page also opens in first person with `?fp=1&diff=easy|hard&gmode=<game>`.
+
 ## Adding a game
 
 Copy `games/piano/` as a template:

@@ -22,6 +22,7 @@ export class GameShell {
     this.game = opts.game;
     this.params = new URLSearchParams(location.search);
     this.playerMode = this.params.get('mode') === 'player';
+    this.fpMode = this.params.get('fp') === '1'; // first-person walk-through demo (walk.html)
     this.roomId = this.params.get('room') || opts.roomId;
     this.spec = ROOMS[this.roomId];
     this.storeKey = `hijinx:${opts.id}:settings`;
@@ -50,6 +51,12 @@ export class GameShell {
     this.addPanel(this.score, 'Score screen', 'above the door, inside');
     this._buildAdmin();
     this._bindKeys();
+    if (this.fpMode) {
+      // first person: stand inside the door; the game picked on the corridor panel starts straight away
+      this.room.enableFirstPerson();
+      const d = this.params.get('diff') || 'easy', m = this.params.get('gmode') || null;
+      this.tapCard(); this.chooseDifficulty(d, m);
+    }
 
     this.room.onFrame((dt, t) => this._frame(dt, t));
     this.redrawAll();
@@ -91,7 +98,7 @@ export class GameShell {
     const sp = this.spec;
     document.title = `${this.o.title} · ${this.roomId} · Hijinx CityWalk`;
     document.body.innerHTML = `
-    <div class="app">
+    <div class="app${this.fpMode ? ' fp' : ''}">
       <div class="topbar">
         <a class="home" href="../../index.html${this.playerMode ? '?mode=player' : ''}">&larr; Venue</a>
         <h1>${this.o.title}<small>${this.roomId} · ${sp.level} level · ${Math.round(Math.max(sp.d, sp.w) * 1000)} × ${Math.round(Math.min(sp.d, sp.w) * 1000)} mm</small></h1>
@@ -106,7 +113,8 @@ export class GameShell {
       <div class="main">
         <div class="view" id="view">
           <div class="legend" id="legend"></div>
-          <div class="hint">Drag to orbit · scroll to zoom · click buttons and screens to play</div>
+          <div class="hint">${this.fpMode ? 'W A S D / arrows to move · drag to look · click things to use them · click the door to leave' : 'Drag to orbit · scroll to zoom · click buttons and screens to play'}</div>
+          ${this.fpMode ? '<div class="fphud" id="fphud"></div><div class="fptoast" id="fptoast"></div>' : ''}
         </div>
         <div class="side" id="side">
           <div class="card"><h2>Room flow <span id="flowstate"></span></h2>
@@ -196,6 +204,7 @@ export class GameShell {
   _bindKeys() {
     addEventListener('keydown', e => {
       if (e.target.closest && e.target.closest('input,select,textarea')) return;
+      if (this.fpMode) return; // keys move you around in first person
       const inp = this.inputs.find(i => i.key === e.key);
       if (inp) { this.press(inp.id); e.preventDefault(); }
       if (e.key === 'Escape' && this.adminOpen) this.toggleAdmin(false);
@@ -203,6 +212,7 @@ export class GameShell {
   }
   _pick(id, hit) {
     this.unlockAudio();
+    if (id === 'door:exit') return this.exitToCorridor();
     if (id === 'screen:outside') {
       if (hit && hit.uv) this.outside.click(hit.uv.x * 800, (1 - hit.uv.y) * 450);
       this.redrawAll(); return;
@@ -273,6 +283,7 @@ export class GameShell {
   addTime(sec) { this.clock.left = Math.max(1, this.clock.left + sec); this.clock.total = Math.max(this.clock.total, this.clock.left); }
   finish(result) {
     this.clock.running = false;
+    try { localStorage.setItem(`hijinx:last:${this.roomId}`, JSON.stringify({ team: this.team, difficulty: this.difficulty, mode: this.modes ? this.modeLabel() : '', score: result.score, line: result.line || '', at: Date.now() })); } catch { }
     this.lastResult = { team: this.team, difficulty: this.difficulty, ...result };
     this.state = 'result';
     this._resultUntil = performance.now() + (this.settings.resultHold ?? 8) * 1000;
@@ -293,8 +304,14 @@ export class GameShell {
     this.game.reset && this.game.reset();
     this.setLit([]); this.redrawAll(); this._refreshAdmin();
   }
+  // leave the room in the walk-through: whatever was in play is simply dropped (the room resets)
+  exitToCorridor() {
+    try { speechSynthesis.cancel(); } catch { }
+    location.href = `../../walk.html?at=${this.roomId}${this.playerMode ? '&mode=player' : ''}`;
+  }
   flash(msg) {
     this._flash = { msg, until: performance.now() + 2200 };
+    if (this.fpMode) { const t = document.getElementById('fptoast'); if (t) { t.textContent = msg; t.style.opacity = 1; clearTimeout(this._toastT); this._toastT = setTimeout(() => t.style.opacity = 0, 2200); } }
     this.redrawAll();
   }
 
@@ -318,8 +335,18 @@ export class GameShell {
     const chip = this.dom.chip;
     if (this.state === 'inroom' || this.state === 'result') { chip.textContent = (this.modes ? this.modeLabel() + ' · ' : '') + this.difficulty; chip.className = 'chip ' + this.difficulty; }
     else { chip.textContent = 'No game'; chip.className = 'chip'; }
+    if (this.fpMode) this._drawHud();
     this.dom.flow.textContent = { idle: 'waiting for a team', carded: `${this.team}: picking ${this.pickStep === 'game' ? 'a game' : 'difficulty'}`, inroom: `${this.team} in play`, result: 'showing result' }[this.state]
       + (this.queue.length ? ` · ${this.queue.length} queued` : '');
+  }
+
+  _drawHud() {
+    const el = document.getElementById('fphud'); if (!el) return;
+    const playing = this.state === 'inroom' && this.clock.running;
+    const extra = this.game.hudInfo ? this.game.hudInfo() : '';
+    el.innerHTML = `<b>${this.o.title}</b>${this.modes && this.mode ? ' · ' + this.modeLabel() : ''} · ${this.difficulty}`
+      + `<br>${playing ? fmtTime(this.clock.left) + ' left' : this.state === 'result' ? 'Game over · click the door to leave' : this.state === 'idle' ? 'Room reset · click the door to leave' : ''}`
+      + (extra ? `<br><span>${extra}</span>` : '');
   }
 
   // ---------- outside screen (shared by all games) ----------

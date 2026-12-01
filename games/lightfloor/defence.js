@@ -134,7 +134,7 @@ export function createDefence(api) {
         if (r < 6) for (const t of api.tiles) { const d = t.pos.distanceTo(b.o); const v = Math.max(0, 1 - Math.abs(d - r) / 0.45) * (1 - r / 6); if (v > 0.05) put(t, d < r * 0.5 ? '#ffd60a' : K.boom, v); }
       }
       // ready: 3-2-1 on the back wall
-      if (this.state === 'ready') digitOnBack(api, Math.max(1, Math.ceil(this.readyT)), '#ffffff');
+      if (this.state === 'ready' && this.readyT <= 3) digitOnBack(api, Math.min(3, Math.max(1, Math.ceil(this.readyT))), '#ffffff');
     },
   };
   return g;

@@ -3,6 +3,7 @@
 // y up, z from the back wall (-d/2) to the door wall (+d/2).
 import * as THREE from './vendor/three.module.min.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
+import { FirstPerson } from './fp.js';
 
 export { THREE };
 
@@ -43,7 +44,7 @@ export class Room3D {
     const loop = (t) => {
       const dt = Math.min(0.1, (t - this._last) / 1000); this._last = t;
       for (const fn of this.frameFns) fn(dt, t / 1000);
-      this.controls.update();
+      if (this.fp) this.fp.update(dt); else this.controls.update();
       r.render(this.scene, this.camera);
       this._raf = requestAnimationFrame(loop);
     };
@@ -181,8 +182,25 @@ export class Room3D {
     return obj;
   }
 
+  // ---------- first-person mode (walk-through demo) ----------
+  // Stand just inside the door looking in; walk around the room; click things under the cursor.
+  enableFirstPerson() {
+    const { w, d } = this.spec;
+    this.controls.enabled = false;
+    this.camera.fov = 70; this.camera.updateProjectionMatrix();
+    const m = 0.25;
+    this.fp = new FirstPerson(this.camera, this.renderer.domElement, { x: this.doorX(), z: d / 2 - 0.6, yaw: 0,
+      canMove: (x, z) => Math.abs(x) < w / 2 - m && z > -d / 2 + m && z < d / 2 - m });
+    // the inside of the door: click it to leave (which resets the room)
+    const door = new THREE.Mesh(new THREE.PlaneGeometry(this.spec.door.width, 2.04), new THREE.MeshBasicMaterial({ color: 0x8a5a2b, transparent: true, opacity: 0.55, side: THREE.DoubleSide }));
+    door.position.set(this.doorX(), 1.02, d / 2 - 0.01); this.scene.add(door);
+    this.clickable(door, 'door:exit', 'Door: click to leave the room (resets the game)');
+    return this.fp;
+  }
+
   // ---------- camera ----------
   setView(name) {
+    if (this.fp) return;
     const { w, d, h } = this.spec;
     const cam = this.camera, t = this.controls.target;
     if (name === 'door') { cam.position.set(this.doorX(), 1.7, d / 2 - 0.15); t.set(this.doorX() * 0.3, 1.25, -d / 2); }

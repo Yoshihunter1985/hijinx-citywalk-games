@@ -188,8 +188,32 @@ class LodgeGame {
     if (id.startsWith('pad') || id.startsWith('slot')) return this._clickSpot(id);
     if (id === 'table') return this._putDown('table');
     if (id.startsWith('btn')) return this.pressButton(+id.slice(3));
-    if (id === 'phone') this.shell.flash('Use the keypad on the Lodge controls panel');
+    if (id === 'phone') { if (this.shell.fpMode) this._phoneOverlay(true); else this.shell.flash('Use the keypad on the Lodge controls panel'); }
   }
+
+  // first person: lifting the phone shows a keypad over the view
+  _phoneOverlay(open) {
+    if (!this.pad) {
+      const el = this.pad = document.createElement('div'); el.className = 'fp-phone';
+      el.innerHTML = `<div class="ph-disp" id="phdisp">—</div><div class="ph-keys">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', 'CALL'].map(k => `<button data-k="${k}">${k}</button>`).join('')}</div><div class="ph-msg" id="phmsg"></div><button class="ph-hang">Hang up</button>`;
+      el.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
+        const k = b.dataset.k; this.shell.unlockAudio();
+        if (k === '⌫') this.dialBuf = this.dialBuf.slice(0, -1);
+        else if (k === 'CALL') { if (this.dialBuf) this.dial(this.dialBuf); this.dialBuf = ''; }
+        else if (this.dialBuf.length < 6) { this.dialBuf += k; this.shell.beep(700 + (+k) * 40, 0.05, 'sine', 0.06); }
+        this._padRefresh();
+      });
+      el.querySelector('.ph-hang').onclick = () => this._phoneOverlay(false);
+      const st = document.createElement('style'); st.textContent = `.fp-phone{position:absolute;right:18px;top:50%;transform:translateY(-50%);width:250px;background:rgba(10,18,32,.95);border:1px solid #d9a93a;border-radius:8px;padding:12px;display:none;flex-direction:column;gap:8px;z-index:5}
+.fp-phone .ph-disp{background:#000;color:#3ddc84;font-size:22px;text-align:center;padding:6px;border-radius:4px;letter-spacing:.2em}
+.fp-phone .ph-keys{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.fp-phone button{padding:10px 0;font-size:16px}
+.fp-phone .ph-msg{font-size:12px;color:#e8dcc0;min-height:2em}`;
+      document.head.appendChild(st); this.shell.dom.view.appendChild(el);
+    }
+    this.pad.style.display = open ? 'flex' : 'none'; this._padRefresh();
+  }
+  _padRefresh() { if (!this.pad) return; this.pad.querySelector('#phdisp').textContent = this.dialBuf || '—'; this.pad.querySelector('#phmsg').textContent = this.phoneMsg && this.time - this.phoneMsg.t < 14 ? '“' + this.phoneMsg.text + '”' : 'Dial 0 for a hint.'; }
+  hudInfo() { const H = this.held; return H ? 'Holding: ' + (H.kind === 'obj' ? OBJECTS.find(o => o.id === H.id).name : BOOKS.find(b => b.id === H.id).title) + ' · click a reader, slot or the side table to put it down' : ''; }
 
   // ---------- the puzzle chain ----------
   _generate() {
@@ -273,7 +297,7 @@ class LodgeGame {
     this._say('The number you have dialled is not connected. Try again.', true);
   }
   _say(text, quiet) {
-    this.phoneMsg = { text, t: this.time };
+    this.phoneMsg = { text, t: this.time }; this._padRefresh && this._padRefresh();
     try { if (!this.shell.muted && window.speechSynthesis) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = 0.95; u.pitch = 0.8; speechSynthesis.speak(u); } } catch { }
     if (quiet) this.shell.beep(420, 0.4, 'square', 0.04);
     this.shell.redrawAll();
