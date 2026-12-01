@@ -773,6 +773,22 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;
 
 window.__elev={get t(){return t;},set t(v){t=v;dirty=true;},setScenario:k=>{setScenario(k);renderScBtns();},get scenario(){return scenario;}};
 setScenario('crack');buildWalls();renderScBtns();setPreset('overview');renderVO();initVoices();resize();
+/* ===== first-person walk-through (walk.html): ride, then step out of the rear doors into the corridor ===== */
+const Q=new URLSearchParams(location.search);
+if(Q.get('fp')==='1'){
+  const sc=Q.get('sc');if(sc&&SC_NAME[sc]){setScenario(sc);renderScBtns();}
+  setPreset('centre');
+  const st=document.createElement('style');
+  st.textContent='#panel,#panelToggle,#bar,#cuesHud{display:none!important}#fpov{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);z-index:9;padding:14px 22px;font:700 20px "Saira Condensed",sans-serif;letter-spacing:.06em;color:#0a1220;background:#ffb547;border:0;border-radius:6px;cursor:pointer}#fpov[hidden]{display:none}';
+  document.head.appendChild(st);
+  const ov=document.createElement('button');ov.id='fpov';ov.textContent='▶ PRESS YOUR FLOOR · THE DOORS WILL CLOSE';document.body.appendChild(ov);
+  let stage='wait';
+  ov.onclick=()=>{
+    if(stage==='wait'){initAudio();t=0;playing=true;dirty=true;stage='ride';ov.hidden=true;}
+    else if(stage==='done'){location.href='../../walk.html?at=ELEV'+(Q.get('mode')==='player'?'&mode=player':'');}
+  };
+  setInterval(()=>{if(stage==='ride'&&!playing&&t>=T_END-.01){stage='done';ov.textContent='THE REAR DOORS ARE OPEN · STEP OUT ▶';ov.hidden=false;}},200);
+}
 requestAnimationFrame(frame);
 })();
 </script>

@@ -53,7 +53,7 @@ A demo mode: walk the corridors of both levels in first person (W A S D / arrows
 2. Click the door: the room's game opens in first person and starts with the settings worked out for it. No side panels or button panels; you play by clicking things in the room (the escape room phone opens a keypad).
 3. Click the door from inside to leave at any time. That resets the room and puts you back in the corridor facing the door, ready to pick again.
 
-Click the stairs to switch levels. The door at the south end of the ground-floor corridor leads to reception and the mock lift (the existing elevator demo). Any game page also opens in first person with `?fp=1&diff=easy|hard&gmode=<game>`.
+The walk-through starts in the reception lobby at the mock lift: pick a ride on the call panel, call the lift, step in, and the lift experience plays in first person. When the rear doors open, step out into the ground-floor corridor (escape room on your left, ball pit ahead, stairs off to the right). Click the stairs to switch levels. Any game page also opens in first person with `?fp=1&diff=easy|hard&gmode=<game>`.
 
 ## Adding a game
 
