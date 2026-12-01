@@ -107,9 +107,9 @@ Six upright arcade machines, 3 on each side wall, each with a screen and 2 butto
 
 ## Submarine (R5)
 
-Throwing room. The back wall is a 9 × 3 grid of X/O lights (three 3 × 3 grids side by side). The ball-return playfield (chequer plate, side barriers) slopes from the wall right out to the throw line about 2.65 m out. Riveted hull-rib arches span the room; 4 round porthole screens (2 per side wall) look out on one shared sea per wall, so fish, a shark and an enemy sub pass the back porthole first, then the front one. Losing a Depth Charge life shakes the portholes with an orange flash. Three games, picked on the outside screen:
+Throwing room. The back wall is a 9 × 3 grid of X/O lights (three 3 × 3 grids side by side). The ball return is a waist-height structure (about 0.9–1.0 m) from the wall right out to the throw line about 2.65 m out; its chequer-plate top slopes gently toward the players, with side barriers and a catch lip. Riveted hull-rib arches span the room; 4 round porthole screens (2 per side wall) look out on one shared sea per wall, so fish, a shark and an enemy sub pass the back porthole first, then the front one. Losing a Depth Charge life shakes the portholes with an orange flash. Three games, picked on the outside screen:
 
 - **Noughts & Crosses:** each hit plays a nought; the sub instantly replies with a cross on that grid. Points per nought, bonus for three in a row; a finished grid (win, loss or draw) clears and starts again. Easy: the sub plays randomly. Hard: it takes wins and blocks.
 - **Depth Charge:** circles sink down the grid one row at a time; hit one to turn it into an X and it disappears. A charge that sinks off the bottom costs a life (3 lives). Each hit speeds things up. Hard: faster, double points.
-- **Lights Out:** all 27 lights start as circles; hit them all to crosses. Score = clearing points + a speed bonus. Easy: crosses stay. Hard: a cross flips back every 2.5 s.
+- **Lights Out:** all 27 lights start as circles; hit them all to crosses. Each cleared wall scores 1,000 + a speed bonus (up to 2,000, zero at 60 s), then a fresh wall loads until time runs out. Easy: crosses stay. Hard: a cross flips back every 2.5 s.
 - Click a light on the target wall (in the room or the side panel) to throw at it. Admin has demo throws.
