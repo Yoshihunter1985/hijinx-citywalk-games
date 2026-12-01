@@ -330,7 +330,6 @@ class LodgeGame {
     if (this.phase === 'won') { fit(ctx, 'YOU ESCAPED!', W / 2, 300, W - 80, 90, { color: '#3ddc84', align: 'center' }); fit(ctx, 'Look into the fire…', W / 2, 380, W - 80, 40, { color: '#e8dcc0', align: 'center' }); return S.commit(); }
     if (this.phase === 'over' || !st) { fit(ctx, 'TIME\'S UP', W / 2, 300, W - 80, 90, { color: '#ff4d3d', align: 'center' }); return S.commit(); }
     fit(ctx, `STEP ${this.step + 1} OF ${this.stages.length}`, 50, 80, 400, 36, { color: '#d9a93a' });
-    fit(ctx, ACT_NAME[st.act].toUpperCase(), W - 50, 80, 300, 30, { color: '#3ddc84', align: 'right' });
     if (st.from === 'phone') {
       fit(ctx, 'The Lodge keeper has your next task.', 50, 200, W - 100, 44, { color: '#f4ead2' });
       const call = this.stages[this.step - 1].answer;
@@ -459,7 +458,7 @@ class LodgeGame {
   scoreboard() {
     if (this.phase === 'off' || !this.stages) return { score: 0 };
     if (this.phase === 'won') return { score: this.score, sub: 'ESCAPED!', footer: 'The fire opens…' };
-    return { score: this.step * this.shell.settings.ptsPerStep, sub: `STEP ${Math.min(this.step + 1, this.stages.length)} OF ${this.stages.length}`, footer: this.cur ? `Now: ${ACT_NAME[this.cur.act]}` : '' };
+    return { score: this.step * this.shell.settings.ptsPerStep, sub: `STEP ${Math.min(this.step + 1, this.stages.length)} OF ${this.stages.length}`, footer: `${this.step} solved` };
   }
   adminInfo() {
     const rows = [['Phase', this.phase], ['Holding', this.held ? this.held.id : '—']];
