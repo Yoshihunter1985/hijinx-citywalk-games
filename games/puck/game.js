@@ -1,7 +1,7 @@
 // PUCK SLIDE (R3) — no render yet; laid out like Submarine. Players stand at a 1.2 m high table and slide
 // ice-hockey pucks along it at a target wall with small archways cut out at the bottom. A puck through an
-// archway scores, drops down a steep ramp behind the wall and returns under the table into a
-// tray sunk into the players' end of the table, the full width, so pucks can be grabbed from anywhere.
+// archway scores, drops through a gap behind the wall onto a slide inside the table that runs
+// the length of the throw area down into a full-width tray sunk into the players' end, so pucks can be grabbed anywhere.
 // A light above each archway is green or red. Easy: all green, every archway scores. Hard: green scores,
 // red takes points off, and the lights change (faster, with more red) as the game goes on.
 import { GameShell, THREE, C, DISPLAY, MONO, rr, fit, fmtNum, Surface } from '../../core/shell.js';
@@ -39,17 +39,17 @@ class PuckGame {
 
     const N = this.N = Math.round(shell.settings.holes);
     const TH = this.TH = 1.2;                // table height
-    const wallZ = this.wallZ = -hd + 0.7;    // target wall stands forward of the back wall; ramp behind it
+    const wallZ = this.wallZ = -hd + 0.13;   // target wall pushed back, with a gap behind it for pucks to drop
     const edgeZ = this.edgeZ = 0.35;         // players' edge of the table
     // ---- slide table ----
     // the slide surface stops short of the players' edge: a full-width return tray is sunk into the table there
-    const trayD = 0.2, lipD = 0.03, trayZ0 = edgeZ - lipD - trayD, sinkD = 0.12;
+    const trayD = 0.25, lipD = 0.03, trayZ0 = edgeZ - lipD - trayD, trayBottom = 0.8, sinkD = TH - trayBottom;
     const top = room.wireMesh(new THREE.BoxGeometry(w - 0.1, 0.05, trayZ0 - wallZ), new THREE.Color(0xb08a5a), { fillOpacity: 0.28 }); top.position.set(0, TH - 0.025, (trayZ0 + wallZ) / 2); scene.add(top);
     const lipM = room.wireMesh(new THREE.BoxGeometry(w - 0.1, 0.05, lipD), new THREE.Color(0xb08a5a), { fillOpacity: 0.4 }); lipM.position.set(0, TH - 0.025, edgeZ - lipD / 2); scene.add(lipM);
     const trayM = room.wireMesh(new THREE.BoxGeometry(w - 0.2, sinkD, trayD), new THREE.Color(0x3ddc84), { fillOpacity: 0.3 }); trayM.position.set(0, TH - sinkD / 2, trayZ0 + trayD / 2); scene.add(trayM);
-    room.label('PUCK RETURN TRAY · sunk into the table, full width', new THREE.Vector3(0, TH - sinkD + 0.01, trayZ0 + trayD / 2), { color: '#9fc0a0', size: 0.045, flat: true });
+    room.label('PUCK RETURN TRAY · full width', new THREE.Vector3(0, trayBottom + 0.01, trayZ0 + trayD / 2), { color: '#9fc0a0', size: 0.045, flat: true });
     this.trayZ = trayZ0 + trayD / 2; this.trayY = TH - sinkD + 0.015; this.startZ = trayZ0 - 0.15;
-    const body = room.wireMesh(new THREE.BoxGeometry(w - 0.1, TH - 0.05, edgeZ - wallZ), new THREE.Color(0x8a6a4a), { fillOpacity: 0.14 }); body.position.set(0, (TH - 0.05) / 2, (edgeZ + wallZ) / 2); scene.add(body);
+    const body = room.wireMesh(new THREE.BoxGeometry(w - 0.1, TH - 0.05, edgeZ + hd), new THREE.Color(0x8a6a4a), { fillOpacity: 0.1 }); body.position.set(0, (TH - 0.05) / 2, (edgeZ - hd) / 2); scene.add(body);
     const grain = []; for (let x = -hw + 0.3; x < hw; x += 0.3) grain.push(x, TH + 0.002, wallZ, x, TH + 0.002, edgeZ);
     lines(grain, 0xd8b98a, 0.25);
     for (const sx of [-1, 1]) { const rail = room.wireMesh(new THREE.BoxGeometry(0.05, 0.12, edgeZ - wallZ), new THREE.Color(0xb08a5a), { fillOpacity: 0.35 }); rail.position.set(sx * (hw - 0.075), TH + 0.06, (edgeZ + wallZ) / 2); scene.add(rail); }
@@ -77,10 +77,15 @@ class PuckGame {
       this.holes.push({ i, x, lamp, red: false, flash: 0 });
     }
     room.label('TARGET WALL', new THREE.Vector3(0, TH + 0.75, wallZ + 0.04), { color: '#9fc0a0', size: 0.09 });
-    // behind the wall: steep ramp down, then a return channel under the table back to the tray
-    const ramp = room.wireMesh(new THREE.BoxGeometry(w - 0.1, 0.03, 1.4), new THREE.Color(0x6b8f6b), { fillOpacity: 0.22 }); ramp.rotation.x = -1.05; ramp.position.set(0, TH * 0.55, (wallZ - hd) / 2); scene.add(ramp);
-    room.label('STEEP RAMP', new THREE.Vector3(0, TH * 0.6 + 0.3, (wallZ - hd) / 2), { color: '#9fc0a0', size: 0.06 });
-    lines([0, 0.15, -hd + 0.1, 0, 0.15, this.trayZ - 0.3, 0, 0.15, this.trayZ - 0.3, 0, TH - 0.12, this.trayZ], 0x9fc0a0, 0.7); // return run under the table up into the tray
+    // puck return slide inside the table: pucks drop through the gap behind the wall onto a slide that runs
+    // under the throw surface, the length of the throw area, down to the tray at the players' end
+    const sz0 = -hd + 0.05, sy0 = TH - 0.15, sz1 = this.trayZ - 0.12, sy1 = 0.8;
+    const slideLen = Math.hypot(sz1 - sz0, sy0 - sy1), slideAng = Math.atan2(sy0 - sy1, sz1 - sz0);
+    const slideM = room.wireMesh(new THREE.BoxGeometry(w - 0.2, 0.03, slideLen), new THREE.Color(0x3ddc84), { fillOpacity: 0.18 }); slideM.rotation.x = slideAng; slideM.position.set(0, (sy0 + sy1) / 2, (sz0 + sz1) / 2); scene.add(slideM);
+    room.label('PUCK RETURN SLIDE (inside the table)', new THREE.Vector3(0, (sy0 + sy1) / 2 + 0.06, (sz0 + sz1) / 2), { color: '#9fc0a0', size: 0.05 });
+    const gapL = []; gapL.push(-hw + 0.05, TH + 0.002, -hd + 0.01, hw - 0.05, TH + 0.002, -hd + 0.01, -hw + 0.05, TH + 0.002, wallZ - 0.035, hw - 0.05, TH + 0.002, wallZ - 0.035);
+    lines(gapL, 0x9fc0a0, 0.9); // drop gap behind the wall
+    this.slide0 = new THREE.Vector3(0, sy0 + 0.03, sz0); this.slide1 = new THREE.Vector3(0, sy1 + 0.03, sz1);
 
     // side-panel: face-on view of the wall, click an archway to slide at it
     const cv = document.createElement('canvas'); cv.width = 1400; cv.height = 360;
@@ -132,7 +137,12 @@ class PuckGame {
   _animate(dt) {
     for (const P of this.pucks) {
       P.t += dt;
-      if (P.ret) { if (P.t > 1.2 && !P.mesh.visible) { P.mesh.visible = true; P.mesh.position.set(P.x1 + (Math.random() - 0.5) * 0.2, this.trayY, this.trayZ); } if (P.t > 4) P.gone = true; continue; } // reappears in the tray
+      if (P.ret) { // drops behind the wall, rides the slide under the table, lands in the tray
+        P.mesh.visible = true; const k = Math.min(1, P.t / 1.4);
+        if (P.t < 1.4) P.mesh.position.set(P.x1, this.slide0.y + (this.slide1.y - this.slide0.y) * k, this.slide0.z + (this.slide1.z - this.slide0.z) * k);
+        else P.mesh.position.set(P.x1, this.trayY, this.trayZ);
+        if (P.t > 4) P.gone = true; continue;
+      }
       if (!P.back) {
         const k = Math.min(1, P.t / P.dur), e = 1 - (1 - k) * (1 - k);
         P.mesh.position.x = P.x0 + (P.x1 - P.x0) * e; P.mesh.position.z = (this.startZ) + (this.wallZ - (this.startZ)) * e;
