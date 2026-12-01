@@ -113,3 +113,11 @@ Throwing room. The back wall is a 9 × 3 grid of X/O lights (three 3 × 3 grids 
 - **Depth Charge:** circles sink down the grid one row at a time; hit one to turn it into an X and it disappears. A charge that sinks off the bottom costs a life (3 lives). Each hit speeds things up. Hard: faster, double points.
 - **Lights Out:** all 27 lights start as circles; hit them all to crosses. Each cleared wall scores 1,000 + a speed bonus (up to 2,000, zero at 60 s), then a fresh wall loads until time runs out. Easy: crosses stay. Hard: a cross flips back every 2.5 s.
 - Click a light on the target wall (in the room or the side panel) to throw at it. Admin has demo throws.
+
+## Puck Slide (R3)
+
+No render yet, so laid out like Submarine. Players stand at a 1.2 m high slide table (kids' step along the right-hand end of the players' edge) and slide ice-hockey pucks at a target wall with 7 small archways cut out at table level. A puck through an archway scores, drops down a steep ramp behind the wall and returns under the table to a tray at the players' end. A light above each archway is green or red.
+
+- **Easy:** all green, every archway scores.
+- **Hard:** green = +100, red = −100. Starts with 2 red, building to 4 by the end; the lights reshuffle every 6 s, speeding up to every 2.5 s.
+- Click an archway in the room or on the face-on wall view to slide a puck. About 1 in 8 sim pucks clip the wall and miss (admin setting).
