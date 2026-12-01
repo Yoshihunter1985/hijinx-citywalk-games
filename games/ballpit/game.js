@@ -1,5 +1,5 @@
-// BALL PIT (R7) — based on the old ball pit room, with the slide and steps removed. The back wall is full of
-// round target holes with coloured rings; a pink barrier runs the full width of the room, and the area between
+// BALL PIT (R7) — based on the old ball pit room, with the slide and steps removed. The back wall, and the side
+// walls around the pit, are full of round target holes with coloured rings; a pink barrier runs the full width of the room, and the area between
 // it and the target wall is the ball pit. Players stand in front of the barrier, grab balls and throw them
 // at the holes. Two games, picked on the outside screen:
 //   Green Light — holes light green or red. Green scores; red scores nothing (easy) or loses points (hard).
@@ -9,11 +9,14 @@ import { GameShell, THREE, C, DISPLAY, MONO, rr, fit, fmtNum, Surface } from '..
 
 const COLS = { orange: '#ff8a1e', yellow: '#ffd23f', white: '#f2f2f2', pink: '#ff4fa3' };
 const GREEN = '#3ddc84', RED = '#ff3b3b';
-// target holes on the back wall: u across from the left (m), v height (m), r radius (m)
+// target holes: [wall, u along the wall (m, as Room3D measures it), v height (m), r radius (m)]
+// back wall, plus the parts of both side walls that are inside the ball pit
 const HOLES = [
-  [0.4, 2.05, 0.14], [0.95, 2.1, 0.1], [1.6, 2.0, 0.2], [2.3, 2.12, 0.12], [2.95, 2.02, 0.16], [3.45, 2.12, 0.1],
-  [0.7, 1.6, 0.12], [1.25, 1.62, 0.09], [2.0, 1.58, 0.1], [2.65, 1.6, 0.18], [3.3, 1.6, 0.1],
-  [0.45, 1.2, 0.1], [1.1, 1.18, 0.15], [1.85, 1.2, 0.13], [2.45, 1.22, 0.09], [3.15, 1.18, 0.13],
+  ['back', 0.4, 2.05, 0.14], ['back', 0.95, 2.1, 0.1], ['back', 1.6, 2.0, 0.2], ['back', 2.3, 2.12, 0.12], ['back', 2.95, 2.02, 0.16], ['back', 3.45, 2.12, 0.1],
+  ['back', 0.7, 1.6, 0.12], ['back', 1.25, 1.62, 0.09], ['back', 2.0, 1.58, 0.1], ['back', 2.65, 1.6, 0.18], ['back', 3.3, 1.6, 0.1],
+  ['back', 0.45, 1.2, 0.1], ['back', 1.1, 1.18, 0.15], ['back', 1.85, 1.2, 0.13], ['back', 2.45, 1.22, 0.09], ['back', 3.15, 1.18, 0.13],
+  ['left', 3.0, 1.9, 0.12], ['left', 3.6, 1.4, 0.1], ['left', 4.2, 2.0, 0.14], ['left', 4.72, 1.35, 0.1],
+  ['right', 0.28, 1.35, 0.1], ['right', 0.8, 2.0, 0.14], ['right', 1.4, 1.4, 0.1], ['right', 2.0, 1.9, 0.12],
 ];
 const MODES = [
   { id: 'lights', label: 'Green Light', blurb: 'Throw at the holes lit green. Red holes don\'t count.' },
@@ -66,23 +69,31 @@ class BallPitGame {
     // cloud trim on the target wall, and the egg bumps on the right-hand wall (from the old room)
     const cl = []; for (let u = 0; u < w; u += 0.3) for (let k = 0; k < 8; k++) { const a0 = Math.PI * k / 8, a1 = Math.PI * (k + 1) / 8, p0 = room.wallPose('back', u + 0.15 - Math.cos(a0) * 0.15, 2.4 + Math.sin(a0) * 0.1, 0.01).pos, p1 = room.wallPose('back', u + 0.15 - Math.cos(a1) * 0.15, 2.4 + Math.sin(a1) * 0.1, 0.01).pos; cl.push(p0.x, p0.y, p0.z, p1.x, p1.y, p1.z); }
     lines(cl, 0xdddddd, 0.7);
-    for (let k = 0; k < 14; k++) { const r = 0.06 + Math.random() * 0.12, egg = room.wireMesh(new THREE.SphereGeometry(r, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.Color(pick(pal)), { fillOpacity: 0.35 }); egg.rotation.z = Math.PI / 2; egg.position.set(hw - 0.01, 0.6 + Math.random() * 1.6, -hd + 0.3 + Math.random() * 4.2); scene.add(egg); }
+    // bubble features on both side walls in the play area (none over the pit, which has holes instead)
+    for (const sx of [-1, 1]) for (let k = 0; k < 16; k++) {
+      const r = 0.05 + Math.random() * 0.13, egg = room.wireMesh(new THREE.SphereGeometry(r, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.Color(pick(pal)), { fillOpacity: 0.35 });
+      egg.rotation.z = sx * Math.PI / 2; egg.position.set(sx * (hw - 0.01), 0.35 + Math.random() * 1.95, barZ + 0.25 + Math.random() * (hd - barZ - 0.35)); scene.add(egg);
+    }
 
     // ---- target holes ----
     const cols = Object.keys(COLS), order = shuffle(HOLES.map((_, i) => cols[i % 4]));
-    this.holes = HOLES.map(([u, v, r], i) => {
-      const p = room.wallPose('back', u, v, 0.02).pos, colour = order[i];
-      const ring = new THREE.Mesh(new THREE.RingGeometry(r, r * 1.45, 32), new THREE.MeshBasicMaterial({ color: COLS[colour], side: THREE.DoubleSide })); ring.position.copy(p); scene.add(ring);
-      const hole = new THREE.Mesh(new THREE.CircleGeometry(r, 32), new THREE.MeshBasicMaterial({ color: 0x050505 })); hole.position.copy(p).add(new THREE.Vector3(0, 0, 0.001)); scene.add(hole);
-      const lamp = new THREE.Mesh(new THREE.RingGeometry(r * 1.45, r * 1.85, 32), new THREE.MeshBasicMaterial({ color: GREEN, side: THREE.DoubleSide })); lamp.position.copy(p).add(new THREE.Vector3(0, 0, 0.002)); scene.add(lamp);
-      room.clickable(hole, 'hole' + i, `Hole ${i + 1} (${colour} ring): click to throw a ball`);
-      return { i, u, v, r, colour, pos: p, lamp, green: true, flash: 0 };
+    this.holes = HOLES.map(([wall, u, v, r], i) => {
+      const pose = room.wallPose(wall, u, v, 0.02), p = pose.pos, colour = order[i];
+      const nrm = new THREE.Vector3(Math.sin(pose.rotY), 0, Math.cos(pose.rotY)), tan = new THREE.Vector3(Math.cos(pose.rotY), 0, -Math.sin(pose.rotY));
+      const add = (mesh, off) => { mesh.position.copy(p).addScaledVector(nrm, off); mesh.rotation.y = pose.rotY; scene.add(mesh); return mesh; };
+      add(new THREE.Mesh(new THREE.RingGeometry(r, r * 1.45, 32), new THREE.MeshBasicMaterial({ color: COLS[colour], side: THREE.DoubleSide })), 0);
+      const hole = add(new THREE.Mesh(new THREE.CircleGeometry(r, 32), new THREE.MeshBasicMaterial({ color: 0x050505 })), 0.001);
+      const lamp = add(new THREE.Mesh(new THREE.RingGeometry(r * 1.45, r * 1.85, 32), new THREE.MeshBasicMaterial({ color: GREEN, side: THREE.DoubleSide })), 0.002);
+      room.clickable(hole, 'hole' + i, `Hole ${i + 1} (${colour} ring, ${wall} wall): click to throw a ball`);
+      // position in the unfolded side-panel view: left wall (pit part) | back wall | right wall (pit part)
+      const vx = wall === 'left' ? u - (d - this.pitD) : wall === 'back' ? this.pitD + u : this.pitD + w + u;
+      return { i, wall, u, v, r, vx, colour, pos: p, nrm, tan, lamp, green: true, flash: 0 };
     });
 
     // side panel: face-on target wall + the Simon caller
-    const cv = document.createElement('canvas'); cv.width = 1200; cv.height = 560;
+    const cv = document.createElement('canvas'); cv.width = 1680; cv.height = 380;
     this.view = new Surface({ canvas: cv, ctx: cv.getContext('2d'), update() {} });
-    shell.addPanel(this.view, 'Target wall', 'face-on · click a hole to throw a ball at it', { clickable: true });
+    shell.addPanel(this.view, 'Target holes', 'unfolded: left wall (pit) · back wall · right wall (pit) · click a hole to throw', { clickable: true });
     room.onFrame((dt) => this._animate(dt));
   }
 
@@ -114,7 +125,7 @@ class BallPitGame {
     this.shell.unlockAudio(); this.throws++;
     const H = this.holes[i], miss = Math.random() < (this.shell.settings.missChance ?? 0.15);
     const start = new THREE.Vector3((Math.random() - 0.5) * 2.4, 1.3, this.barZ + 0.7);
-    const end = H.pos.clone().add(new THREE.Vector3(miss ? (Math.random() < 0.5 ? -1 : 1) * (H.r + 0.08) : 0, miss ? 0.05 : 0, 0.05));
+    const end = H.pos.clone().addScaledVector(H.nrm, 0.05).addScaledVector(H.tan, miss ? (Math.random() < 0.5 ? -1 : 1) * (H.r + 0.08) : 0).add(new THREE.Vector3(0, miss ? 0.05 : 0, 0));
     const m = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), new THREE.MeshBasicMaterial({ color: pick(Object.values(COLS)) })); m.position.copy(start); this.room.scene.add(m);
     this.balls.push({ m, start, end, t: 0, dur: 0.55, H, miss });
     this.shell.beep(240, 0.04, 'triangle', 0.06);
@@ -138,7 +149,7 @@ class BallPitGame {
       B.t += dt; const k = Math.min(1, B.t / B.dur);
       B.m.position.lerpVectors(B.start, B.end, k); B.m.position.y += Math.sin(k * Math.PI) * 0.45;
       if (k >= 1 && !B.done) { B.done = true; this._land(B); B.drop = 0; }
-      if (B.done) { B.drop += dt; B.m.position.y -= B.drop * 1.5; if (B.miss) B.m.position.z += dt * 0.6; if (B.drop > 0.6) B.gone = true; }
+      if (B.done) { B.drop += dt; B.m.position.y -= B.drop * 1.5; if (B.miss) B.m.position.addScaledVector(B.H.nrm, dt * 0.6); if (B.drop > 0.6) B.gone = true; }
     }
     for (const B of this.balls.filter(b => b.gone)) this.room.scene.remove(B.m);
     this.balls = this.balls.filter(b => !b.gone);
@@ -167,11 +178,14 @@ class BallPitGame {
 
   // ---------- face-on view ----------
   draw() {
-    const S = this.view, ctx = S.begin(), W = 1200, H = 560, sx = W / this.room.spec.w, on = this.phase === 'play' && this.shell.state === 'inroom';
+    const S = this.view, ctx = S.begin(), W = 1680, H = 380, span = this.pitD * 2 + this.room.spec.w, sx = W / span, on = this.phase === 'play' && this.shell.state === 'inroom';
     ctx.fillStyle = '#2a6f8f'; ctx.fillRect(0, 0, W, H);
-    const yOf = (v) => H - (v - 0.8) * (H / 1.75);
+    ctx.fillStyle = '#245f7a'; ctx.fillRect(0, 0, this.pitD * sx, H); ctx.fillRect((this.pitD + this.room.spec.w) * sx, 0, this.pitD * sx, H);
+    ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 3; for (const x of [this.pitD * sx, (this.pitD + this.room.spec.w) * sx]) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    [['LEFT WALL', this.pitD / 2], ['BACK WALL', this.pitD + this.room.spec.w / 2], ['RIGHT WALL', this.pitD * 1.5 + this.room.spec.w]].forEach(([t, m]) => fit(ctx, t, m * sx, H - 12, 300, 18, { color: 'rgba(255,255,255,.6)', align: 'center', family: MONO }));
+    const yOf = (v) => H - 30 - (v - 0.95) * 225;
     for (const Hh of this.holes) {
-      const x = Hh.u * sx, y = yOf(Hh.v), r = Hh.r * sx;
+      const x = Hh.vx * sx, y = yOf(Hh.v), r = Hh.r * sx;
       const lamp = !on ? 'rgba(0,0,0,.25)' : this.mode === 'lights' ? (Hh.green ? GREEN : RED) : (this.call && this.call.colour === Hh.colour ? COLS[Hh.colour] : 'rgba(0,0,0,.25)');
       ctx.beginPath(); ctx.arc(x, y, r * 1.7, 0, Math.PI * 2); ctx.fillStyle = lamp; ctx.shadowColor = lamp; ctx.shadowBlur = on ? 20 : 0; ctx.fill(); ctx.shadowBlur = 0;
       ctx.beginPath(); ctx.arc(x, y, r * 1.45, 0, Math.PI * 2); ctx.fillStyle = COLS[Hh.colour]; ctx.fill();
@@ -179,10 +193,10 @@ class BallPitGame {
       if (Hh.flash > 0) { ctx.globalAlpha = Math.min(1, Hh.flash * 2); ctx.beginPath(); ctx.arc(x, y, r * 1.7, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.globalAlpha = 1; }
       S.hit(x - r * 1.7, y - r * 1.7, r * 3.4, r * 3.4, () => this.throwAt(Hh.i));
     }
-    for (const f of this.fx) { const Hh = this.holes[f.i]; fit(ctx, f.text, Hh.u * sx, yOf(Hh.v) - Hh.r * sx * 1.8 - (1 - f.t) * 30, 300, 34, { color: f.col, align: 'center' }); }
+    for (const f of this.fx) { const Hh = this.holes[f.i]; fit(ctx, f.text, Hh.vx * sx, yOf(Hh.v) - Hh.r * sx * 1.8 - (1 - f.t) * 30, 300, 34, { color: f.col, align: 'center' }); }
     if (on && this.mode === 'simon' && this.call) {
-      rr(ctx, W / 2 - 280, 10, 560, 64, 12); ctx.fillStyle = 'rgba(0,0,0,.75)'; ctx.fill();
-      fit(ctx, `📢 "${this.call.simon ? 'Simon says ' : ''}${this.call.colour}!"`, W / 2, 56, 540, 40, { color: COLS[this.call.colour], align: 'center' });
+      rr(ctx, W / 2 - 280, 6, 560, 50, 12); ctx.fillStyle = 'rgba(0,0,0,.75)'; ctx.fill();
+      fit(ctx, `📢 "${this.call.simon ? 'Simon says ' : ''}${this.call.colour}!"`, W / 2, 44, 540, 34, { color: COLS[this.call.colour], align: 'center' });
     }
   }
   scoreboard() {
@@ -219,7 +233,7 @@ const shell = new GameShell({
     lights: { easy: 'Red holes just don\'t score.', hard: 'Red holes lose points, and the lights change faster.' },
     simon: { easy: 'A new call every 6 seconds. 3 minutes.', hard: 'Faster calls, and only 2½ minutes.' },
   },
-  footnote: 'Click a hole in the room or on the face-on wall view to throw a ball. About 1 in 7 sim throws miss (admin setting).',
+  footnote: 'Click a hole in the room or on the unfolded target-holes view to throw a ball. About 1 in 7 sim throws miss (admin setting).',
   game: new BallPitGame(),
 });
 shell.start();

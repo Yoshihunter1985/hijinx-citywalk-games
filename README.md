@@ -138,7 +138,7 @@ No manual reset: props stay where the last team left them (saved in the browser 
 
 ## Ball Pit (R7)
 
-Based on the old ball pit room with the slide and steps removed. The back wall is full of round target holes (16, with orange, yellow, white or pink rings) under a cloud trim; a pink barrier runs the full width of the room, and the area between it and the target wall is the ball pit. Players stand in front of the barrier and throw balls at the holes. Two games, picked on the outside screen:
+Based on the old ball pit room with the slide and steps removed. The back wall is full of round target holes (16, with orange, yellow, white or pink rings) under a cloud trim, with 4 more on each side wall inside the pit (24 in all); bubble features cover the side walls in the play area (none over the pit); a pink barrier runs the full width of the room, and the area between it and the target wall is the ball pit. Players stand in front of the barrier and throw balls at the holes. Two games, picked on the outside screen:
 
 - **Green Light:** each hole is lit green or red, and the lights change every few seconds. Green scores 100. Easy: red just doesn't score. Hard: red loses 100, fewer greens, faster changes.
 - **Simon Says:** a voice calls a ring colour. "Simon says pink!" = pink holes score 100. "Pink!" without "Simon says" = hitting pink loses 100. Easy: a call every 6 s, 3 minutes. Hard: a call every 3.5 s, 2½ minutes.
