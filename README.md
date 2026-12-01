@@ -96,3 +96,11 @@ Four half-moon tables butted against the side walls under the portraits (flat ed
 - **Hard:** 3 tables to start, riddles plus clues about other tables ("The only dish you share with the table opposite", "Whatever the table next door is serving").
 - Click a table in 3D to turn it.
 - Table food layout is fixed by a seed in admin settings, so teams can learn the room.
+
+## Abandoned Arcade (R2)
+
+Six upright arcade machines, 3 on each side wall, each with a screen and 2 buttons (A red, B blue). Layout dressing from the Canberra install plan: cracked tiles, rafters, boarded windows, graffiti, cash-register counter. Two games, picked on the outside screen:
+
+- **Sound Match** (today's game): each screen shows a character; a sound plays and the team hits a button on the machine it belongs to. Faster = more points, and the answer window shrinks. Wrong machine or too slow = no points, next sound. Hard shuffles the pictures between machines every 4 sounds.
+- **Mini Arcade** (future version): staff set the team size in admin; that many machines go live, each running a two-button mini-game (Road Hopper, Egg Catch, Coin Racer, Barrel Run, Brick Break, Snake). Reach the target on a machine and it shows CLEARED, switches off, and another machine lights up with a different game. Each clear speeds games up, and every 3 clears the target drops by 1. With 6 players every machine is in use, so a cleared machine loads a new game instead.
+- Controls: click a machine's buttons in the room, the side-panel buttons, or keys 1–6 (machines 1–3) and Q–Y (machines 4–6).
