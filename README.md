@@ -104,3 +104,12 @@ Six upright arcade machines, 3 on each side wall, each with a screen and 2 butto
 - **Sound Match** (today's game): each screen shows two pictures (left = button A, right = button B), 12 in the room; a sound plays and the team presses the button under the matching picture. Faster = more points, and the answer window shrinks. Wrong button or too slow = no points, next sound. Hard shuffles the pictures between machines every 4 sounds.
 - **Mini Arcade** (future version): staff set the team size in admin; that many machines go live, each running a two-button mini-game (Road Hopper, Egg Catch, Coin Racer, Barrel Run, Brick Break, Snake). Reach the target on a machine and it shows CLEARED, switches off, and another machine lights up with a different game. Each clear speeds games up, and every 3 clears the target drops by 1. With 6 players every machine is in use, so a cleared machine loads a new game instead.
 - Controls: click a machine's buttons in the room, the side-panel buttons, or keys 1–6 (machines 1–3) and Q–Y (machines 4–6).
+
+## Submarine (R5)
+
+Throwing room. The back wall is a 9 × 3 grid of X/O lights (three 3 × 3 grids side by side) behind a ball-return ramp; players throw from a line about 2.6 m out. Three games, picked on the outside screen:
+
+- **Noughts & Crosses:** each hit plays a nought; the sub instantly replies with a cross on that grid. Points per nought, bonus for three in a row; a finished grid (win, loss or draw) clears and starts again. Easy: the sub plays randomly. Hard: it takes wins and blocks.
+- **Depth Charge:** circles sink down the grid one row at a time; hit one to turn it into an X and it disappears. A charge that sinks off the bottom costs a life (3 lives). Each hit speeds things up. Hard: faster, double points.
+- **Lights Out:** all 27 lights start as circles; hit them all to crosses. Score = clearing points + a speed bonus. Easy: crosses stay. Hard: a cross flips back every 2.5 s.
+- Click a light on the target wall (in the room or the side panel) to throw at it. Admin has demo throws.
