@@ -45,6 +45,6 @@ export const ALLOCATION = [
   { room: 'R7',  game: 'Ball Pit (TBC)',   type: 'P', path: null },
   { room: 'R8',  game: 'Light Floor',      type: 'P', path: 'games/lightfloor/index.html' },
   { room: 'R9',  game: 'Claw Quiz',        type: 'T', path: 'games/clawquiz/index.html' },
-  { room: 'R10', game: 'Escape Room',      type: 'T', path: null },
+  { room: 'R10', game: 'Escape Room',      type: 'T', path: 'games/escape/index.html' },
   { room: 'ELEV',game: 'Elevator',         type: '',  path: 'games/elevator/index.html' },
 ];

@@ -121,3 +121,17 @@ No render yet, so laid out like Submarine. Players stand at a 1.2 m high slide t
 - **Easy:** all green, every archway scores.
 - **Hard:** green = +100, red = −100. Starts with 2 red, building to 4 by the end; the lights reshuffle every 6 s, speeding up to every 2.5 s.
 - Click an archway in the room or on the face-on wall view to slide a puck. About 1 in 8 sim pucks clip the wall and miss (admin setting).
+
+## Escape Room · The Lodge (R10)
+
+Based on the old Lodge room: green panelled study, fireplace on the back wall with an instruction screen above it and a fire screen inside, bookcase with 6 carved RFID slots (☾ ☀ ★ ♛ ⚓ ♞), 6 animal-portrait screens, a wall phone, a side table and 4 brass animal buttons. 8 RFID objects and 6 RFID books.
+
+Every game builds a new chain of 3 puzzle steps (admin: 2–4), each using a different input:
+- **Phone:** find the named animals in the portraits, read their hidden digits in order, dial the number. The call plays the next clue (spoken + shown on the controls panel). Dial 0 any time for a hint; redial to replay.
+- **Mantlepiece:** put exactly the right objects on the 4 readers. The clue is a list, riddles, or the portraits changing to show the objects.
+- **Bookcase:** put named books in the slots under named symbols. The clue is text, or a "Lodge library" portrait.
+- **Brass buttons:** press the 4 animals in order. The clue is text, or numbered portraits (I–IV).
+
+Step 1's clue is on the instruction screen; later clues come from the phone (if the last step was a call) or the instruction screen and portraits. Finishing the last step makes the fireplace reveal the win. Escape = 1,000 + 10 per second left; time out = 300 per step solved. Easy 3:30, hard 3:00.
+
+No manual reset: props stay where the last team left them (saved in the browser for the demo). Each new chain is built so it can't already be solved: the mantle set always needs at least one new object (and leftovers must come off), and at least 2 books always have to move. Admin has "Mess up the room" and "Tidy the room" to demo this.
