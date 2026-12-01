@@ -1,7 +1,7 @@
 // ABANDONED ARCADE (R2) — six upright arcade machines, 3 on each side wall, each with a screen
 // and 2 buttons. Two games, picked on the outside screen:
-//   Sound Match — today's game: each screen shows a character; a sound plays and the team hits a
-//                 button on the machine it belongs to. Faster = more points; it speeds up.
+//   Sound Match — today's game: each screen shows two pictures (left = button A, right = button B);
+//                 a sound plays and the team presses the button under the matching picture. Faster = more points; it speeds up.
 //   Mini Arcade — the future version: live machines run tiny two-button games. Reach the target on a
 //                 machine and it switches off and another one lights up, faster each time.
 import { GameShell, THREE, C, DISPLAY, MONO, rr, fit, fmtNum, Surface } from '../../core/shell.js';
@@ -12,7 +12,7 @@ const SW = 480, SH = 360;
 const NEON = ['#ff3fa4', '#3fe0ff', '#ffe03f', '#7cff6b', '#c77dff', '#ff9f43'];
 
 const MODES = [
-  { id: 'sound', label: 'Sound Match', blurb: 'Hear a sound, hit the machine it belongs to.' },
+  { id: 'sound', label: 'Sound Match', blurb: 'Hear a sound, find its picture, press that side\'s button.' },
   { id: 'mini', label: 'Mini Arcade', blurb: 'Play every live machine. Hit the target, then run to the next one.' },
 ];
 
@@ -20,6 +20,8 @@ const CHARS = [
   { id: 'ghost', e: '👻', name: 'GHOST' }, { id: 'alien', e: '👾', name: 'ALIEN' }, { id: 'rocket', e: '🚀', name: 'ROCKET' },
   { id: 'frog', e: '🐸', name: 'FROG' }, { id: 'car', e: '🏎️', name: 'RACE CAR' }, { id: 'coin', e: '🪙', name: 'COIN' },
   { id: 'bomb', e: '💣', name: 'BOMB' }, { id: 'duck', e: '🦆', name: 'DUCK' }, { id: 'zap', e: '⚡', name: 'ZAPPER' },
+  { id: 'cat', e: '🐱', name: 'CAT' }, { id: 'dog', e: '🐶', name: 'DOG' }, { id: 'cow', e: '🐮', name: 'COW' },
+  { id: 'bell', e: '🔔', name: 'BELL' }, { id: 'phone', e: '☎️', name: 'PHONE' },
 ];
 
 const SCHEMA = [
@@ -135,11 +137,11 @@ class ArcadeGame {
   press(id) {
     const m = /^m(\d)([ab])$/.exec(id); if (!m || this.phase !== 'play') return;
     const M = this.machines[+m[1]], b = m[2] === 'a' ? 0 : 1;
-    if (this.mode === 'sound') this._soundPress(M); else this._miniPress(M, b);
+    if (this.mode === 'sound') this._soundPress(M, b); else this._miniPress(M, b);
   }
   tick(dt) {
     this.time += dt;
-    for (const M of this.machines) M.flash = Math.max(0, M.flash - dt);
+    for (const M of this.machines) { M.flash = Math.max(0, M.flash - dt); if (M.sideFlash) M.sideFlash = M.sideFlash.map(f => Math.max(0, f - dt)); }
     if (this.phase !== 'play') return;
     if (this.mode === 'sound') this._soundTick(dt); else this._miniTick(dt);
   }
@@ -149,13 +151,13 @@ class ArcadeGame {
     const line = this.mode === 'sound' ? `${this.hits} of ${this.sounds} sounds matched` : `${this.completed} machine${this.completed === 1 ? '' : 's'} completed`;
     this.shell.finish({ score: this.score, line });
   }
-  reset() { this.phase = 'off'; this.machines.forEach(M => { M.state = 'off'; M.game = null; M.char = null; }); }
+  reset() { this.phase = 'off'; this.machines.forEach(M => { M.state = 'off'; M.game = null; M.chars = null; }); }
 
   // ---------- Sound Match ----------
   _soundStart() {
     this.sounds = 0; this.hits = 0; this.cur = null; this.gap = 1.2;
-    const chars = shuffle(CHARS).slice(0, 6);
-    this.machines.forEach((M, k) => { M.char = chars[k]; M.state = 'live'; });
+    const chars = shuffle(CHARS).slice(0, 12); // two pictures per screen: left = button A, right = button B
+    this.machines.forEach((M, k) => { M.chars = [chars[k * 2], chars[k * 2 + 1]]; M.state = 'live'; M.sideFlash = [0, 0]; });
   }
   _soundTick(dt) {
     const s = this.shell.settings;
@@ -163,28 +165,29 @@ class ArcadeGame {
       this.gap -= dt; if (this.gap > 0) return;
       if (s.sShuffle > 0 && this.sounds > 0 && this.sounds % s.sShuffle === 0 && !this._shuffledAt?.[this.sounds]) {
         (this._shuffledAt = this._shuffledAt || {})[this.sounds] = true;
-        const cs = shuffle(this.machines.map(M => M.char)); this.machines.forEach((M, k) => { M.char = cs[k]; M.flash = 0.6; M.flashCol = '#ffffff'; });
+        const cs = shuffle(this.machines.flatMap(M => M.chars)); this.machines.forEach((M, k) => { M.chars = [cs[k * 2], cs[k * 2 + 1]]; });
         this._static = 0.6; this.gap = 0.9; this._noise(0.5, 0.06); return;
       }
-      const target = pick(this.machines.filter(M => !this.last || M !== this.last));
-      const win = Math.max(s.sWindowMin, s.sWindowStart * Math.pow(s.sDecay, this.sounds));
-      this.cur = { target, t: 0, win }; this.last = target; this.sounds++;
-      this._playSound(target.char.id);
+      const opts = this.machines.flatMap(M => [0, 1].map(side => ({ M, side }))).filter(o => !this.last || o.M.chars[o.side] !== this.last);
+      const o = pick(opts), win = Math.max(s.sWindowMin, s.sWindowStart * Math.pow(s.sDecay, this.sounds));
+      this.cur = { target: o.M, side: o.side, char: o.M.chars[o.side], t: 0, win }; this.last = this.cur.char; this.sounds++;
+      this._playSound(this.cur.char.id);
       return;
     }
     this.cur.t += dt;
-    if (this.cur.t >= this.cur.win) { this.cur.target.flash = 0.8; this.cur.target.flashCol = '#ffb547'; this._endSound(false); }
+    if (this.cur.t >= this.cur.win) { this._sideFlash(this.cur.target, this.cur.side, '#ffb547'); this._endSound(false); }
   }
-  _soundPress(M) {
+  _sideFlash(M, side, col) { M.sideFlash[side] = 0.8; M.sideCol = M.sideCol || []; M.sideCol[side] = col; }
+  _soundPress(M, b) {
     if (!this.cur) return;
     const s = this.shell.settings;
-    if (M === this.cur.target) {
+    if (M === this.cur.target && b === this.cur.side) {
       const pts = s.sPtsBase + Math.round(s.sPtsSpeed * Math.max(0, 1 - this.cur.t / this.cur.win));
-      this.score += pts; this.hits++; M.flash = 0.8; M.flashCol = '#5fd38d'; M.gain = pts;
+      this.score += pts; this.hits++; this._sideFlash(M, b, '#5fd38d'); M.gain = pts;
       [1046, 1568].forEach((f, k) => setTimeout(() => this.shell.beep(f, 0.08, 'square', 0.08), k * 70));
       this._endSound(true);
     } else {
-      M.flash = 0.8; M.flashCol = '#ff3b3b'; this.cur.target.flash = 0.8; this.cur.target.flashCol = '#ffb547';
+      this._sideFlash(M, b, '#ff3b3b'); this._sideFlash(this.cur.target, this.cur.side, '#ffb547');
       this.shell.beep(140, 0.3, 'sawtooth', 0.1); this._endSound(false);
     }
   }
@@ -218,6 +221,11 @@ class ArcadeGame {
       case 'bomb': this._tone('sine', 900, 200, 0, 0.5, 0.08); this._noise(0.8, 0.3, 1200, 60, 0.5); break;
       case 'duck': this._tone('sawtooth', 620, 380, 0, 0.14, 0.12); this._tone('sawtooth', 620, 380, 0.22, 0.14, 0.12); break;
       case 'zap': for (let k = 0; k < 3; k++) this._tone('square', 1800, 180, k * 0.15, 0.12, 0.08); break;
+      case 'cat': this._tone('triangle', 500, 950, 0, 0.25, 0.14); this._tone('triangle', 950, 550, 0.25, 0.35, 0.14); break;
+      case 'dog': this._tone('sawtooth', 380, 180, 0, 0.12, 0.14); this._noise(0.1, 0.08, 1500, 400); this._tone('sawtooth', 380, 180, 0.22, 0.12, 0.14); this._noise(0.1, 0.08, 1500, 400, 0.22); break;
+      case 'cow': this._tone('sawtooth', 150, 105, 0, 1.0, 0.12); this._tone('square', 75, 52, 0, 1.0, 0.05); break;
+      case 'bell': this._tone('sine', 1320, 1320, 0, 1.2, 0.15); this._tone('sine', 2640, 2640, 0, 0.6, 0.05); break;
+      case 'phone': for (let k = 0; k < 2; k++) for (let j = 0; j < 8; j++) this._tone('square', j % 2 ? 480 : 440, j % 2 ? 480 : 440, k * 0.55 + j * 0.05, 0.05, 0.06); break;
     }
   }
 
@@ -276,9 +284,21 @@ class ArcadeGame {
     if (this.mode === 'sound') {
       if (this._static > 0) { this._staticFx(ctx, W, H); this._static -= 0.05; return this._scan(ctx, S); }
       ctx.fillStyle = '#0b0b18'; ctx.fillRect(0, 0, W, H);
-      ctx.font = `190px ${EMOJI_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(M.char.e, W / 2, 160);
-      fit(ctx, M.char.name, W / 2, 320, W - 40, 44, { color: NEON[M.i], align: 'center', family: MONO });
-      if (this.cur && M === this.cur.target && this.shell.adminOpen) { ctx.strokeStyle = 'rgba(255,181,71,.6)'; ctx.setLineDash([10, 8]); ctx.lineWidth = 4; ctx.strokeRect(8, 8, W - 16, H - 16); ctx.setLineDash([]); }
+      ctx.fillStyle = NEON[M.i]; ctx.fillRect(W / 2 - 2, 20, 4, H - 40);
+      M.chars.forEach((ch, side) => {
+        const cx = side ? W * 0.75 : W * 0.25, bc = side ? '#3fa7ff' : '#ff5a5a';
+        ctx.font = `130px ${EMOJI_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(ch.e, cx, 140);
+        fit(ctx, ch.name, cx, 260, W / 2 - 30, 32, { color: '#eee', align: 'center', family: MONO });
+        ctx.beginPath(); ctx.arc(cx, 310, 22, 0, Math.PI * 2); ctx.fillStyle = bc; ctx.fill();
+        fit(ctx, side ? 'B' : 'A', cx, 319, 30, 26, { color: '#fff', align: 'center', family: MONO });
+        if (this.cur && M === this.cur.target && side === this.cur.side && this.shell.adminOpen) { ctx.strokeStyle = 'rgba(255,181,71,.7)'; ctx.setLineDash([10, 8]); ctx.lineWidth = 4; ctx.strokeRect(side ? W / 2 + 8 : 8, 8, W / 2 - 16, H - 16); ctx.setLineDash([]); }
+        const f = M.sideFlash[side];
+        if (f > 0) {
+          const x0 = side ? W / 2 : 0; ctx.globalAlpha = Math.min(1, f * 1.5) * 0.5; ctx.fillStyle = M.sideCol[side]; ctx.fillRect(x0, 0, W / 2, H); ctx.globalAlpha = 1;
+          if (M.sideCol[side] === '#5fd38d') fit(ctx, `+${M.gain}`, cx, 70, W / 2, 48, { color: '#fff', align: 'center', family: MONO });
+          if (M.sideCol[side] === '#ff3b3b') fit(ctx, '✗', cx, 80, W / 2, 70, { color: '#fff', align: 'center' });
+        }
+      });
     } else {
       if (M.state === 'off') { this._staticFx(ctx, W, H, 0.35); rr(ctx, 70, 140, W - 140, 80, 6); ctx.fillStyle = 'rgba(0,0,0,.8)'; ctx.fill(); fit(ctx, 'OUT OF ORDER', W / 2, 192, W - 160, 40, { color: '#777', align: 'center', family: MONO }); return this._scan(ctx, S); }
       M.game.draw(ctx, W, H);
@@ -304,8 +324,6 @@ class ArcadeGame {
     }
     if (M.flash > 0) {
       ctx.globalAlpha = Math.min(1, M.flash * 1.5) * 0.45; ctx.fillStyle = M.flashCol; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
-      if (this.mode === 'sound' && M.flashCol === '#5fd38d') fit(ctx, `+${M.gain}`, W / 2, 80, W, 56, { color: '#fff', align: 'center', family: MONO });
-      if (this.mode === 'sound' && M.flashCol === '#ff3b3b') fit(ctx, '✗', W / 2, 90, W, 80, { color: '#fff', align: 'center' });
     }
     this._scan(ctx, S);
   }
@@ -329,8 +347,8 @@ class ArcadeGame {
   adminInfo() {
     const rows = [['Game', this.mode ? (this.mode === 'sound' ? 'Sound Match' : 'Mini Arcade') : '—'], ['Phase', this.phase], ['Score', fmtNum(this.score)]];
     if (this.mode === 'sound' && this.phase !== 'off') {
-      rows.push(['Now playing', this.cur ? `${this.cur.target.char.name} → machine ${this.cur.target.i + 1} (${(this.cur.win - this.cur.t).toFixed(1)}s left)` : '—']);
-      this.machines.forEach(M => rows.push([`Machine ${M.i + 1}`, M.char ? M.char.name : '—']));
+      rows.push(['Now playing', this.cur ? `${this.cur.char.name} → machine ${this.cur.target.i + 1}, button ${this.cur.side ? 'B' : 'A'} (${(this.cur.win - this.cur.t).toFixed(1)}s left)` : '—']);
+      this.machines.forEach(M => rows.push([`Machine ${M.i + 1}`, M.chars ? `A ${M.chars[0].name} · B ${M.chars[1].name}` : '—']));
     }
     if (this.mode === 'mini' && this.phase !== 'off') {
       rows.push(['Team size', this.shell.settings.teamSize], ['Target now', this._target()]);
@@ -340,8 +358,8 @@ class ArcadeGame {
   }
   adminActions() {
     return [
-      { label: 'Replay the sound (Sound Match)', fn: () => { if (this.cur) this._playSound(this.cur.target.char.id); } },
-      { label: 'Hit the right machine (demo)', fn: () => { if (this.mode === 'sound' && this.cur) this._soundPress(this.cur.target); } },
+      { label: 'Replay the sound (Sound Match)', fn: () => { if (this.cur) this._playSound(this.cur.char.id); } },
+      { label: 'Hit the right button (demo)', fn: () => { if (this.mode === 'sound' && this.cur) this._soundPress(this.cur.target, this.cur.side); } },
       { label: 'Clear a live machine (demo)', fn: () => { if (this.mode !== 'mini') return; const M = this.machines.find(x => x.state === 'live' || x.state === 'ready'); if (M) { M.state = 'live'; M.pts = M.target - 1; M.game && this._complete(M); } } },
     ];
   }
@@ -352,7 +370,7 @@ const shell = new GameShell({
   schema: SCHEMA, presets: PRESETS, modes: MODES,
   instructions: [
     'Six old arcade machines, each with a screen and 2 buttons.',
-    'Sound Match: hear a sound, hit the machine it belongs to.',
+    'Sound Match: hear a sound, find its picture, hit that side\'s button.',
     'Mini Arcade: play the live machines and hit the target.',
     'Cleared machines switch off. Run to the next one!',
   ],
