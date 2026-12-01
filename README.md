@@ -116,7 +116,7 @@ Throwing room. The back wall is a 9 × 3 grid of X/O lights (three 3 × 3 grids 
 
 ## Puck Slide (R3)
 
-No render yet, so laid out like Submarine. Players stand at a 1.2 m high slide table (kids' step along the right-hand end of the players' edge) and slide ice-hockey pucks at a target wall with 7 small archways cut out at table level. A puck through an archway scores, drops down a steep ramp behind the wall and returns under the table to a tray at the players' end. A light above each archway is green or red.
+No render yet, so laid out like Submarine. Players stand at a 1.2 m high slide table (kids' step along the right-hand end of the players' edge) and slide ice-hockey pucks at a target wall with 7 small archways cut out at table level. A puck through an archway scores, drops down a steep ramp behind the wall and comes back down a return channel countersunk into the left-hand side of the table, running the full length of the throw area to the players' edge. A light above each archway is green or red.
 
 - **Easy:** all green, every archway scores.
 - **Hard:** green = +100, red = −100. Starts with 2 red, building to 4 by the end; the lights reshuffle every 6 s, speeding up to every 2.5 s.

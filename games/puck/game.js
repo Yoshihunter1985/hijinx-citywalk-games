@@ -45,16 +45,21 @@ class PuckGame {
     const body = room.wireMesh(new THREE.BoxGeometry(w - 0.1, TH - 0.05, edgeZ - wallZ), new THREE.Color(0x8a6a4a), { fillOpacity: 0.14 }); body.position.set(0, (TH - 0.05) / 2, (edgeZ + wallZ) / 2); scene.add(body);
     const grain = []; for (let x = -hw + 0.3; x < hw; x += 0.3) grain.push(x, TH + 0.002, wallZ, x, TH + 0.002, edgeZ);
     lines(grain, 0xd8b98a, 0.25);
-    for (const sx of [-1, 1]) { const rail = room.wireMesh(new THREE.BoxGeometry(0.05, 0.12, edgeZ - wallZ), new THREE.Color(0xb08a5a), { fillOpacity: 0.35 }); rail.position.set(sx * (hw - 0.075), TH + 0.06, (edgeZ + wallZ) / 2); scene.add(rail); }
+    for (const sx of [-1, 1]) { const rail = room.wireMesh(new THREE.BoxGeometry(0.05, 0.12, edgeZ - wallZ), new THREE.Color(0xb08a5a), { fillOpacity: 0.35 }); rail.position.set(sx * (hw - 0.075), TH + 0.06, (edgeZ + wallZ) / 2); scene.add(rail); } // side rails
     lines([-hw + 0.05, TH + 0.003, edgeZ - 0.25, hw - 0.05, TH + 0.003, edgeZ - 0.25], 0xffb547, 0.9);
     room.label('SLIDE FROM HERE', new THREE.Vector3(0, TH + 0.01, edgeZ - 0.12), { color: '#ffb547', size: 0.06, flat: true });
     room.label('TABLE 1.2 m', new THREE.Vector3(-hw + 0.5, TH - 0.3, edgeZ + 0.02), { color: '#d8b98a', size: 0.06 });
     // kids' step along the right-hand end of the players' edge (right as you face the wall)
     const step = room.wireMesh(new THREE.BoxGeometry(0.9, 0.3, 0.4), new THREE.Color(0xffb547), { fillOpacity: 0.25 }); step.position.set(hw - 0.5, 0.15, edgeZ + 0.2); scene.add(step);
     room.label("KIDS' STEP", new THREE.Vector3(hw - 0.5, 0.42, edgeZ + 0.25), { color: '#ffb547', size: 0.06 });
-    // puck return tray at the players' edge
-    const tray = room.wireMesh(new THREE.BoxGeometry(0.6, 0.12, 0.2), new THREE.Color(0x6b8f6b), { fillOpacity: 0.3 }); tray.position.set(-hw + 0.6, TH - 0.35, edgeZ + 0.1); scene.add(tray);
-    room.label('PUCK RETURN', new THREE.Vector3(-hw + 0.6, TH - 0.18, edgeZ + 0.22), { color: '#9fc0a0', size: 0.05 });
+    // puck return: a channel countersunk into the table top along the left-hand side, running the full
+    // length of the throw area from the base of the target wall to the players' edge
+    const chanW = 0.2, chanX = this.chanX = -hw + 0.1 + chanW / 2, sink = 0.05;
+    const chan = room.wireMesh(new THREE.BoxGeometry(chanW, sink, edgeZ - wallZ), new THREE.Color(0x3ddc84), { fillOpacity: 0.35 }); chan.position.set(chanX, TH - sink / 2 + 0.001, (edgeZ + wallZ) / 2); scene.add(chan);
+    const cl = []; for (const x of [chanX - chanW / 2, chanX + chanW / 2]) cl.push(x, TH + 0.003, wallZ, x, TH + 0.003, edgeZ);
+    for (let z = wallZ + 0.25; z < edgeZ; z += 0.25) cl.push(chanX - 0.04, TH - sink + 0.004, z, chanX, TH - sink + 0.004, z + 0.06, chanX, TH - sink + 0.004, z + 0.06, chanX + 0.04, TH - sink + 0.004, z); // arrows toward players
+    lines(cl, 0x9fc0a0, 0.9);
+    room.label('PUCK RETURN', new THREE.Vector3(chanX + 0.02, TH + 0.01, (edgeZ + wallZ) / 2), { color: '#9fc0a0', size: 0.05, flat: true, rotY: Math.PI / 2 });
     // ---- target wall with N small archways at table level, a light above each ----
     const wallH = h - TH, gap = (w - 0.1) / N, archW = Math.min(0.2, gap * 0.55), archH = 0.12;
     const wallMesh = room.wireMesh(new THREE.BoxGeometry(w - 0.1, wallH, 0.06), new THREE.Color(0x5f8a6a), { fillOpacity: 0.12 }); wallMesh.position.set(0, TH + wallH / 2, wallZ); scene.add(wallMesh);
@@ -73,10 +78,9 @@ class PuckGame {
       this.holes.push({ i, x, lamp, red: false, flash: 0 });
     }
     room.label('TARGET WALL', new THREE.Vector3(0, TH + 0.75, wallZ + 0.04), { color: '#9fc0a0', size: 0.09 });
-    // behind the wall: steep ramp down, then a return channel under the table back to the tray
+    // behind the wall: steep ramp down to the start of the countersunk return channel
     const ramp = room.wireMesh(new THREE.BoxGeometry(w - 0.1, 0.03, 1.4), new THREE.Color(0x6b8f6b), { fillOpacity: 0.22 }); ramp.rotation.x = -1.05; ramp.position.set(0, TH * 0.55, (wallZ - hd) / 2); scene.add(ramp);
     room.label('STEEP RAMP', new THREE.Vector3(0, TH * 0.6 + 0.3, (wallZ - hd) / 2), { color: '#9fc0a0', size: 0.06 });
-    lines([-hw + 0.6, 0.15, -hd + 0.1, -hw + 0.6, 0.15, edgeZ, -hw + 0.6, 0.15, edgeZ, -hw + 0.6, TH - 0.35, edgeZ + 0.05], 0x9fc0a0, 0.7);
 
     // side-panel: face-on view of the wall, click an archway to slide at it
     const cv = document.createElement('canvas'); cv.width = 1400; cv.height = 360;
@@ -128,10 +132,11 @@ class PuckGame {
   _animate(dt) {
     for (const P of this.pucks) {
       P.t += dt;
+      if (P.ret) { const k = Math.min(1, P.t / 1.6); P.mesh.position.z = this.wallZ + 0.05 + (this.edgeZ - 0.08 - this.wallZ - 0.05) * k; if (k >= 1) P.gone = true; continue; }
       if (!P.back) {
         const k = Math.min(1, P.t / P.dur), e = 1 - (1 - k) * (1 - k);
         P.mesh.position.x = P.x0 + (P.x1 - P.x0) * e; P.mesh.position.z = (this.edgeZ - 0.2) + (this.wallZ - (this.edgeZ - 0.2)) * e;
-        if (k >= 1 && !P.done) { P.done = true; if (this._arrive(P)) P.gone = true; }
+        if (k >= 1 && !P.done) { P.done = true; if (this._arrive(P)) { P.ret = true; P.t = 0; P.mesh.position.set(this.chanX, this.TH - 0.035, this.wallZ + 0.05); } }
       } else {
         const k = Math.min(1, P.t / 1.0); P.mesh.position.z = this.wallZ + 0.6 * k; if (k >= 1) P.gone = true;
       }
@@ -178,7 +183,7 @@ class PuckGame {
       fit(ctx, String(H.i + 1), cx, 40, 60, 26, { color: '#9fc0a0', align: 'center', family: MONO });
     }
     for (const f of this.fx) fit(ctx, f.text, gap * (f.i + 0.5), 200 - (0.9 - f.t) * 50, gap, 46, { color: f.col, align: 'center' });
-    for (const P of this.pucks) if (!P.back) { const k = Math.min(1, P.t / P.dur); ctx.globalAlpha = 0.4 + 0.6 * k; ctx.fillStyle = '#ffb547'; const px = (P.x1 + this.room.spec.w / 2) / this.room.spec.w * W; ctx.fillRect(px - 30, 290, 60, 10); ctx.globalAlpha = 1; }
+    for (const P of this.pucks) if (!P.back && !P.ret) { const k = Math.min(1, P.t / P.dur); ctx.globalAlpha = 0.4 + 0.6 * k; ctx.fillStyle = '#ffb547'; const px = (P.x1 + this.room.spec.w / 2) / this.room.spec.w * W; ctx.fillRect(px - 30, 290, 60, 10); ctx.globalAlpha = 1; }
   }
 
   scoreboard() {
