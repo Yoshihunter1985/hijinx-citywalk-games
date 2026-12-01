@@ -135,3 +135,11 @@ Every game builds a new chain of 3 puzzle steps (admin: 2–4), each using a dif
 Step 1's clue is on the instruction screen; later clues come from the phone (if the last step was a call) or the instruction screen and portraits. Finishing the last step makes the fireplace reveal the win. Escape = 1,000 + 10 per second left; time out = 300 per step solved. Easy 3:30, hard 3:00.
 
 No manual reset: props stay where the last team left them (saved in the browser for the demo). Each new chain is built so it can't already be solved: the mantle set always needs at least one new object (and leftovers must come off), and at least 2 books always have to move. Admin has "Mess up the room" and "Tidy the room" to demo this.
+
+## Ball Pit (R7)
+
+Based on the old ball pit room with the slide and steps removed. The back wall is full of round target holes (16, with orange, yellow, white or pink rings) under a cloud trim; a pink barrier runs the full width of the room, and the area between it and the target wall is the ball pit. Players stand in front of the barrier and throw balls at the holes. Two games, picked on the outside screen:
+
+- **Green Light:** each hole is lit green or red, and the lights change every few seconds. Green scores 100. Easy: red just doesn't score. Hard: red loses 100, fewer greens, faster changes.
+- **Simon Says:** a voice calls a ring colour. "Simon says pink!" = pink holes score 100. "Pink!" without "Simon says" = hitting pink loses 100. Easy: a call every 6 s, 3 minutes. Hard: a call every 3.5 s, 2½ minutes.
+- Click a hole in the room or on the face-on wall view to throw. About 1 in 7 sim throws miss (admin setting).
