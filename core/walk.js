@@ -10,11 +10,15 @@ import { C, DISPLAY, MONO, rr, fit, clear, fmtNum, Surface } from './draw.js';
 const PX = 3.5 / 191;          // metres per floor-plan pixel (a 3.5 m room is 191 px wide)
 const CELL = 0.1, H = 2.7, R = 0.25;
 // walkable corridor areas on the plan (pixel rectangles [x0, y0, x1, y1])
+// stairs and the real (passenger) lift sit where the plan draws them; both link the ground floor and level 2.
+// stairs.rect is the stairwell (you walk into it from its south end); realLift is the lift door centre on its south wall.
 const LEVELS = {
-  Upper: { corridors: [[52, 393, 1010, 478], [835, 130, 1010, 393]], stairs: [925, 255], spawn: [900, 435, Math.PI / 2] },
-  // the mock lift sits at the south end of the east corridor: guests call it from the reception lobby below,
-  // ride, and step out of the rear doors into the corridor (escape room left, ball pit ahead, stairs to the right)
-  Ground: { corridors: [[91, 995, 900, 1137], [575, 1137, 700, 1521], [700, 1137, 900, 1215], [505, 1663, 770, 1795]], stairs: [840, 1175],
+  Upper: { name: 'Level 2', corridors: [[52, 393, 1010, 478], [815, 282, 1015, 393], [845, 180, 905, 282]],
+    stairs: { rect: [845, 180, 905, 282], dir: 'down' }, realLift: [971, 282] },
+  // the mock lift sits at the south end of the east corridor; you step out of its rear doors into the corridor
+  // (escape room left, ball pit ahead, stairs and lift off to the right)
+  Ground: { name: 'Ground floor', corridors: [[91, 995, 712, 1137], [575, 1137, 727, 1521], [712, 1205, 915, 1290], [853, 1102, 913, 1205]],
+    stairs: { rect: [853, 1102, 913, 1205], dir: 'up' }, realLift: [791, 1205],
     lift: { rect: [572, 1521, 703, 1663], path: 'games/elevator/index.html' } },
 };
 // which side of each room's outline its door wall is on (S = towards the bottom of the plan)
@@ -33,7 +37,7 @@ const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 200);
 const resize = () => { const w = view.clientWidth, h = view.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
 new ResizeObserver(resize).observe(view); resize();
 
-let scene, grid, clickables, occluders, level, panels;
+let scene, grid, clickables, occluders, level, panels, stairWell;
 const fp = new FirstPerson(camera, renderer.domElement, { canMove: (x, z) => canMove(x, z) });
 
 function canMove(x, z) {
@@ -67,9 +71,11 @@ function build(name) {
   const at = (i, j) => i >= 0 && j >= 0 && i < nx && j < nz && cells[j * nx + i];
   // floor + ceiling over the corridor
   const floorMat = new THREE.MeshLambertMaterial({ color: 0x2b2f3a }), ceilMat = new THREE.MeshBasicMaterial({ color: 0x1c2535, side: THREE.DoubleSide });
+  const well = L.stairs.rect.map(v => v * PX);
   for (const r of rects) {
     const w = r[2] - r[0], d = r[3] - r[1], cx = (r[0] + r[2]) / 2, cz = (r[1] + r[3]) / 2;
-    const f = new THREE.Mesh(new THREE.PlaneGeometry(w, d), floorMat); f.rotation.x = -Math.PI / 2; f.position.set(cx, 0, cz); scene.add(f);
+    const isWell = r.every((v, k) => Math.abs(v - well[k]) < 1e-6);
+    if (!(isWell && L.stairs.dir === 'down')) { const f = new THREE.Mesh(new THREE.PlaneGeometry(w, d), floorMat); f.rotation.x = -Math.PI / 2; f.position.set(cx, 0, cz); scene.add(f); }
     const c = new THREE.Mesh(new THREE.PlaneGeometry(w, d), ceilMat); c.rotation.x = Math.PI / 2; c.position.set(cx, H, cz); scene.add(c);
   }
   const gl = []; for (let i = 0; i <= nx; i += 5) for (let j = 0; j < nz; j++) if (at(i, j) || at(i - 1, j)) gl.push(x0 + i * CELL, 0.002, z0 + j * CELL, x0 + i * CELL, 0.002, z0 + (j + 1) * CELL);
@@ -113,33 +119,46 @@ function build(name) {
     scr.userData = { kind: 'panel', room: id, tip: `${id} outside screen: click to pick a game` }; clickables.push(scr);
     drawPanel(P);
   }
-  // ---- stairs between levels ----
-  const [sx, sz] = LEVELS[name].stairs.map(v => v * PX), up = name === 'Ground';
-  for (let k = 0; k < 6; k++) { const st = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.04, 0.28), new THREE.MeshLambertMaterial({ color: 0x55607a })); st.position.set(sx, up ? 0.02 + k * 0.17 : 0.02, sz - 0.7 + k * 0.28); scene.add(st); } // simple step markings
-  const sign = label(up ? 'STAIRS UP ▲  to the upper level' : 'STAIRS DOWN ▼  to the ground level', '#ffd27a', 0.14);
-  sign.position.set(sx, 2.0, sz); sign.rotation.y = 0; scene.add(sign);
-  const sign2 = sign.clone(); sign2.rotation.y = Math.PI; scene.add(sign2);
-  const hit = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.2, 1.2), new THREE.MeshBasicMaterial({ visible: false })); hit.position.set(sx, 1.1, sz); scene.add(hit);
-  hit.userData = { kind: 'stairs', tip: up ? 'Stairs: click to go up' : 'Stairs: click to go down' }; clickables.push(hit);
-  // ---- mock lift: front doors on the reception lobby, rear doors onto the corridor ----
+  // ---- stairs between levels (walk in, or click them) ----
+  {
+    const [sx0, sz0, sx1, sz1] = well, up = L.stairs.dir === 'up', N = 12, cx = (sx0 + sx1) / 2;
+    for (let k = 0; k < N; k++) {   // steps run away from you as you enter from the south end
+      const z = sz1 - (k + 0.5) * (sz1 - sz0) / N, y = up ? (k + 1) * 0.17 : -(k + 1) * 0.17;
+      const st = new THREE.Mesh(new THREE.BoxGeometry(sx1 - sx0 - 0.04, 0.05, (sz1 - sz0) / N), new THREE.MeshLambertMaterial({ color: 0x55607a })); st.position.set(cx, y, z); scene.add(st);
+      const nose = new THREE.LineSegments(new THREE.EdgesGeometry(st.geometry), new THREE.LineBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.5 })); nose.position.copy(st.position); scene.add(nose);
+    }
+    if (!up) { const pit = new THREE.Mesh(new THREE.PlaneGeometry(sx1 - sx0, sz1 - sz0), new THREE.MeshBasicMaterial({ color: 0x05080f })); pit.rotation.x = -Math.PI / 2; pit.position.set(cx, -2.2, (sz0 + sz1) / 2); scene.add(pit); }
+    const sign = label(up ? 'STAIRS ▲ LEVEL 2' : 'STAIRS ▼ GROUND FLOOR', '#ffd27a', 0.13);
+    sign.position.set(cx, 2.35, sz1 + 0.02); scene.add(sign);
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(sx1 - sx0, 2.4, sz1 - sz0), new THREE.MeshBasicMaterial({ visible: false })); hit.position.set(cx, 1.2, (sz0 + sz1) / 2); scene.add(hit);
+    hit.userData = { kind: 'stairs', tip: up ? 'Stairs up to level 2 (walk in or click)' : 'Stairs down to the ground floor (walk in or click)' }; clickables.push(hit);
+    stairWell = { x0: sx0, z0: sz0, x1: sx1, z1: sz1 };
+  }
+  // ---- the real lift: a marked door on each level ----
+  {
+    const [rx, rz] = L.realLift.map(v => v * PX), to = name === 'Upper' ? 'Ground floor' : 'Level 2';
+    const g = new THREE.Group(); for (const sgn of [-1, 1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.5, 2.1, 0.04), new THREE.MeshLambertMaterial({ color: 0x9aa4ae })); m.position.x = sgn * 0.25; g.add(m); }
+    onWall(g, rx, rz, 1.05, 'S', 0.06); scene.add(g);
+    const fr = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.1, 2.2, 0.06)), new THREE.LineBasicMaterial({ color: 0x9fd0ff })); onWall(fr, rx, rz, 1.1, 'S', 0.06); scene.add(fr);
+    scene.add(onWall(label(`LIFT ▸ ${to.toUpperCase()}`, '#9fd0ff', 0.13), rx, rz, 2.4, 'S', 0.09));
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.15, 0.08), new THREE.MeshBasicMaterial({ visible: false })); onWall(hit, rx, rz, 1.07, 'S', 0.07); scene.add(hit);
+    hit.userData = { kind: 'reallift', tip: `Lift: click to go to the ${to.toLowerCase()}` }; clickables.push(hit);
+  }
+  // ---- mock lift: for the demo it's called and entered from the corridor side (its rear doors) ----
   if (L.lift) {
-    const [lx0, ly0, lx1, ly1] = L.lift.rect.map(v => v * PX), cx = (lx0 + lx1) / 2;
-    const leaves = (z, side) => { const g = new THREE.Group(); for (const sgn of [-1, 1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.55, 2.1, 0.04), new THREE.MeshLambertMaterial({ color: 0xb8c2cc })); m.position.x = sgn * 0.275; m.userData.sgn = sgn; g.add(m); } onWall(g, cx, z, 1.05, side, 0.06); scene.add(g); return g; };
-    const front = leaves(ly1, 'S'), rear = leaves(ly0, 'N');
-    const fh = new THREE.Mesh(new THREE.BoxGeometry(1.15, 2.15, 0.08), new THREE.MeshBasicMaterial({ visible: false })); onWall(fh, cx, ly1, 1.07, 'S', 0.07); scene.add(fh);
-    fh.userData = { kind: 'lift', tip: 'Lift doors: call the lift, then step in' }; clickables.push(fh);
+    const [lx0, ly0, lx1] = L.lift.rect.map(v => v * PX), cx = (lx0 + lx1) / 2;
+    const rear = new THREE.Group(); for (const sgn of [-1, 1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.55, 2.1, 0.04), new THREE.MeshLambertMaterial({ color: 0xb8c2cc })); m.position.x = sgn * 0.275; m.userData.sgn = sgn; rear.add(m); }
+    onWall(rear, cx, ly0, 1.05, 'N', 0.06); scene.add(rear);
     const rh = new THREE.Mesh(new THREE.BoxGeometry(1.15, 2.15, 0.08), new THREE.MeshBasicMaterial({ visible: false })); onWall(rh, cx, ly0, 1.07, 'N', 0.07); scene.add(rh);
-    rh.userData = { kind: 'liftrear', tip: 'Lift rear doors (they only open from inside)' }; clickables.push(rh);
-    for (const [z, side] of [[ly1, 'S'], [ly0, 'N']]) { const fr = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.2, 2.2, 0.06)), new THREE.LineBasicMaterial({ color: 0xd9e4f2 })); onWall(fr, cx, z, 1.1, side, 0.06); scene.add(fr); }
-    scene.add(onWall(label('LIFT', '#d9e4f2', 0.16), cx, ly1, 2.4, 'S', 0.09));
-    scene.add(onWall(label('LIFT', '#d9e4f2', 0.16), cx, ly0, 2.4, 'N', 0.09));
-    // call panel in the lobby, beside the front doors: pick the ride, press call
+    rh.userData = { kind: 'lift', tip: 'Hijinx Lift: call it on the panel, then step in' }; clickables.push(rh);
+    const fr = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.2, 2.2, 0.06)), new THREE.LineBasicMaterial({ color: 0xffb547 })); onWall(fr, cx, ly0, 1.1, 'N', 0.06); scene.add(fr);
+    scene.add(onWall(label('HIJINX LIFT', '#ffb547', 0.16), cx, ly0, 2.4, 'N', 0.09));
     const cv = document.createElement('canvas'); cv.width = 800; cv.height = 450;
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.225), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
-    onWall(scr, cx + 0.95, ly1, 1.35, 'S', 0.07); scene.add(scr);
+    onWall(scr, cx - 0.85, ly0, 1.35, 'N', 0.07); scene.add(scr);   // on the right as you face the doors from the corridor
     const bez = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(0.44, 0.26)), new THREE.LineBasicMaterial({ color: 0xffb547 })); bez.position.copy(scr.position); bez.rotation.copy(scr.rotation); scene.add(bez);
-    const LP = panels.ELEV = { id: 'ELEV', S: new Surface({ canvas: cv, ctx: cv.getContext('2d'), texture: tex, mesh: scr, update() { tex.needsUpdate = true; } }), sel: { step: 'idle' }, front, rear, open: 0, dx: cx, dz: ly0, side: 'N', lift: true, spec: { door: { width: 1.1 } } };
+    const LP = panels.ELEV = { id: 'ELEV', S: new Surface({ canvas: cv, ctx: cv.getContext('2d'), texture: tex, mesh: scr, update() { tex.needsUpdate = true; } }), sel: { step: 'idle' }, doors: rear, open: 0, dx: cx, dz: ly0, side: 'N', lift: true, spec: { door: { width: 1.1 } } };
     scr.userData = { kind: 'panel', room: 'ELEV', tip: 'Lift call panel: pick a ride, then call the lift' }; clickables.push(scr);
     drawLiftPanel(LP);
   }
@@ -178,7 +197,7 @@ function drawLiftPanel(P) {
   const S = P.S, ctx = S.begin(), W = 800, Hh = 450, sel = P.sel;
   clear(ctx); ctx.fillStyle = C.accent; ctx.fillRect(0, 0, W, 6);
   fit(ctx, 'HIJINX LIFT', 32, 64, W - 220, 46, { color: C.fg });
-  fit(ctx, 'RECEPTION', W - 32, 60, 200, 22, { color: C.muted, align: 'right', weight: 500 });
+  fit(ctx, 'GROUND FLOOR', W - 32, 60, 200, 22, { color: C.muted, align: 'right', weight: 500 });
   const btn = (x, y, w, h, text, col, fn, on) => { rr(ctx, x, y, w, h, 12); ctx.fillStyle = on ? col : 'rgba(255,255,255,.06)'; ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.stroke(); fit(ctx, text, x + w / 2, y + h / 2 + 12, w - 24, 30, { color: on ? '#0a1220' : '#fff', align: 'center' }); S.hit(x, y, w, h, fn); };
   if (sel.step !== 'called') {
     fit(ctx, 'PICK YOUR RIDE', 32, 120, 400, 26, { color: C.muted });
@@ -214,24 +233,31 @@ renderer.domElement.addEventListener('pointerup', e => {
     const q = new URLSearchParams({ fp: '1', diff: P.sel.diff }); if (P.sel.mode) q.set('gmode', P.sel.mode.id); if (player) q.set('mode', 'player');
     location.href = `${P.A.path}?${q}`;
   }
-  if (u.kind === 'stairs') { const to = level === 'Upper' ? 'Ground' : 'Upper'; build(to); const [x, z] = LEVELS[to].stairs.map(v => v * PX); fp.place(x - 1.0, z, Math.PI / 2); placeSafe(); toast(`${to} level`); }
+  if (u.kind === 'stairs') changeLevel('stairs');
+  if (u.kind === 'reallift') changeLevel('lift');
   if (u.kind === 'lift') {
     const P = panels.ELEV;
     if (P.sel.step !== 'called') { toast('Pick a ride and call the lift on the panel beside the doors'); return; }
     const q = new URLSearchParams({ fp: '1', sc: P.sel.ride.id }); if (player) q.set('mode', 'player');
     location.href = `${LEVELS.Ground.lift.path}?${q}`;
   }
-  if (u.kind === 'liftrear') toast('These doors open from inside the lift');
 });
 renderer.domElement.addEventListener('pointermove', e => {
   if (e.buttons & 1) return; const h = under(e), tip = document.getElementById('tip');
   renderer.domElement.style.cursor = h ? 'pointer' : 'crosshair';
   if (h && h.object.userData.tip) { tip.textContent = h.object.userData.tip; tip.style.display = 'block'; tip.style.left = e.clientX + 14 + 'px'; tip.style.top = e.clientY + 10 + 'px'; } else tip.style.display = 'none';
 });
+// arrive on the other level at the foot/head of its stairs, or stepping out of its lift, facing out into the corridor
+function changeLevel(by) {
+  const to = level === 'Upper' ? 'Ground' : 'Upper'; build(to); const L = LEVELS[to];
+  if (by === 'stairs') { const [x0, , x1, z1] = L.stairs.rect.map(v => v * PX); fp.place((x0 + x1) / 2, z1 + 0.6, Math.PI); }
+  else { const [x, z] = L.realLift.map(v => v * PX); fp.place(x, z + 0.8, Math.PI); }
+  placeSafe(); beep(660); toast(L.name);
+}
 // nudge the player onto walkable floor if a spawn point lands in a wall
 function placeSafe() { if (canMove(fp.x, fp.z)) return; for (let r = 0.1; r < 3; r += 0.1) for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, x = fp.x + Math.cos(a) * r, z = fp.z + Math.sin(a) * r; if (canMove(x, z)) { fp.place(x, z, fp.yaw); return; } } }
 
-function drawHud() { hud.innerHTML = `<b>Hijinx CityWalk</b> · ${level} level<br><span>Call the lift to start · at each room, click its screen to pick a game, then click the door</span>`; }
+function drawHud() { hud.innerHTML = `<b>Hijinx CityWalk</b> · ${LEVELS[level].name}<br><span>At each room, click its screen to pick a game, then click the door · stairs and lift go between floors</span>`; }
 
 // ---------- start ----------
 const at = params.get('at');
@@ -246,10 +272,11 @@ if (at === 'ELEV') {
   fp.place(P.dx + al[0] * off + nx * 1.3, P.dz + al[1] * off + nz * 1.3, Math.atan2(nx, nz));   // back in the corridor, facing the door and its screen
   placeSafe();
 } else {
-  build('Ground'); const [lx0, , lx1, ly1] = LEVELS.Ground.lift.rect.map(v => v * PX);
-  fp.place((lx0 + lx1) / 2, ly1 + 1.2, 0); placeSafe();     // the experience starts in the reception lobby, facing the lift
+  build('Ground'); const [lx0, ly0, lx1] = LEVELS.Ground.lift.rect.map(v => v * PX);
+  fp.place((lx0 + lx1) / 2, ly0 - 1.3, 0); placeSafe();     // the walk-through starts just out of the lift, next to the escape room
 }
 let last = performance.now();
 (function loop(t) { const dt = Math.min(0.1, (t - last) / 1000); last = t; fp.update(dt);
-  const LP = panels && panels.ELEV; if (LP) { const goal = LP.sel.step === 'called' ? 1 : 0; LP.open += (goal - LP.open) * Math.min(1, dt * 2.5); LP.front.children.forEach(m => m.position.x = m.userData.sgn * (0.275 + LP.open * 0.5)); } renderer.render(scene, camera); requestAnimationFrame(loop); })(last);
+  const LP = panels && panels.ELEV; if (LP) { const goal = LP.sel.step === 'called' ? 1 : 0; LP.open += (goal - LP.open) * Math.min(1, dt * 2.5); LP.doors.children.forEach(m => m.position.x = m.userData.sgn * (0.275 + LP.open * 0.5)); }
+  if (stairWell && fp.x > stairWell.x0 && fp.x < stairWell.x1 && fp.z < (stairWell.z0 + stairWell.z1) / 2) changeLevel('stairs'); renderer.render(scene, camera); requestAnimationFrame(loop); })(last);
 window.__walk = { fp, panels: () => panels, build, level: () => level, under: (x, y) => { const h = under({ clientX: x, clientY: y }); return h ? [h.object.userData.kind, h.uv && [h.uv.x, h.uv.y]] : null; } };

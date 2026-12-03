@@ -53,7 +53,7 @@ A demo mode: walk the corridors of both levels in first person (W A S D / arrows
 2. Click the door: the room's game opens in first person and starts with the settings worked out for it. No side panels or button panels; you play by clicking things in the room (the escape room phone opens a keypad).
 3. Click the door from inside to leave at any time. That resets the room and puts you back in the corridor facing the door, ready to pick again.
 
-The walk-through starts in the reception lobby at the mock lift: pick a ride on the call panel, call the lift, step in, and the lift experience plays in first person. When the rear doors open, step out into the ground-floor corridor (escape room on your left, ball pit ahead, stairs off to the right). Click the stairs to switch levels. Any game page also opens in first person with `?fp=1&diff=easy|hard&gmode=<game>`.
+The walk-through starts on the ground floor just outside the mock lift (Hijinx Lift), next to the escape room. For the demo the lift is called and entered from this corridor side: pick a ride on the call panel, call it, step in, ride in first person, then step back out. The stairs and the real passenger lift sit where the plan draws them and link the ground floor and level 2: walk up/down the stairs (or click them), or click the lift door. Any game page also opens in first person with `?fp=1&diff=easy|hard&gmode=<game>`.
 
 ## Adding a game
 
